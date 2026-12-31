@@ -1,0 +1,27 @@
+# Local third-party textures & large generated outputs (never commit to Git)
+Materials/
+test_output/
+cache/
+assets/preview_meshes/
+uddmcgbia.fbx
+uddmcgbia.glb
+*.zip
+
+# Build outputs (shipped via GitHub Releases, not Git history)
+KR_BUILD/
+engine_kr/KR_BUILD/
+engine_kr/build/
+*.exe
+*.dll
+*.o
+*.a
+*.log
+
+# Python / Blender / local runtime state
+__pycache__/
+*.pyc
+data/settings/blender_bridges.json
+data/material_index/materials_db.json
+*.blend1
+.DS_Store
+Thumbs.db

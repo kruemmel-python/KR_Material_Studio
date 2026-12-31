@@ -1,0 +1,434 @@
+{
+  "uddmcgbia": {
+    "id": "uddmcgbia",
+    "source_type": "fbx",
+    "source_file": "uddmcgbia_VarA_LOD0.fbx",
+    "blend": "assets/preview_meshes/uddmcgbia.blend",
+    "preview": "cache/mesh_previews/uddmcgbia.png",
+    "has_alpha": true,
+    "fbx_count": 44
+  },
+  "wk1ncbxja": {
+    "id": "wk1ncbxja",
+    "source_type": "fbx",
+    "source_file": "wk1ncbxja_VarA_LOD0.fbx",
+    "blend": "assets/preview_meshes/wk1ncbxja.blend",
+    "preview": "cache/mesh_previews/wk1ncbxja.png",
+    "has_alpha": true,
+    "fbx_count": 40
+  },
+  "xb5ebhf": {
+    "id": "xb5ebhf",
+    "source_type": "fbx",
+    "source_file": "xb5ebhf.fbx",
+    "blend": "assets/preview_meshes/xb5ebhf.blend",
+    "preview": "cache/mesh_previews/xb5ebhf.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xb5ecaf": {
+    "id": "xb5ecaf",
+    "source_type": "fbx",
+    "source_file": "xb5ecaf.fbx",
+    "blend": "assets/preview_meshes/xb5ecaf.blend",
+    "preview": "cache/mesh_previews/xb5ecaf.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsgdeh": {
+    "id": "xbsgdeh",
+    "source_type": "fbx",
+    "source_file": "xbsgdeh.fbx",
+    "blend": "assets/preview_meshes/xbsgdeh.blend",
+    "preview": "cache/mesh_previews/xbsgdeh.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xccibga": {
+    "id": "xccibga",
+    "source_type": "generated_decal",
+    "source_file": "xccibga.blend",
+    "blend": "assets/preview_meshes/xccibga.blend",
+    "preview": "cache/mesh_previews/xccibga.png",
+    "has_alpha": true,
+    "fbx_count": 0
+  },
+  "xb5gbjo": {
+    "id": "xb5gbjo",
+    "source_type": "fbx",
+    "source_file": "xb5gbjo.fbx",
+    "blend": "assets/preview_meshes/xb5gbjo.blend",
+    "preview": "cache/mesh_previews/xb5gbjo.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xb5gfgm": {
+    "id": "xb5gfgm",
+    "source_type": "fbx",
+    "source_file": "xb5gfgm.fbx",
+    "blend": "assets/preview_meshes/xb5gfgm.blend",
+    "preview": "cache/mesh_previews/xb5gfgm.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xb5hdjg": {
+    "id": "xb5hdjg",
+    "source_type": "fbx",
+    "source_file": "xb5hdjg.fbx",
+    "blend": "assets/preview_meshes/xb5hdjg.blend",
+    "preview": "cache/mesh_previews/xb5hdjg.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xb5lch2": {
+    "id": "xb5lch2",
+    "source_type": "fbx",
+    "source_file": "xb5lch2.fbx",
+    "blend": "assets/preview_meshes/xb5lch2.blend",
+    "preview": "cache/mesh_previews/xb5lch2.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xb5sabi": {
+    "id": "xb5sabi",
+    "source_type": "fbx",
+    "source_file": "xb5sabi.fbx",
+    "blend": "assets/preview_meshes/xb5sabi.blend",
+    "preview": "cache/mesh_previews/xb5sabi.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbkgcc1": {
+    "id": "xbkgcc1",
+    "source_type": "fbx",
+    "source_file": "xbkgcc1.fbx",
+    "blend": "assets/preview_meshes/xbkgcc1.blend",
+    "preview": "cache/mesh_previews/xbkgcc1.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbkgcfh": {
+    "id": "xbkgcfh",
+    "source_type": "fbx",
+    "source_file": "xbkgcfh.fbx",
+    "blend": "assets/preview_meshes/xbkgcfh.blend",
+    "preview": "cache/mesh_previews/xbkgcfh.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbkgdbu": {
+    "id": "xbkgdbu",
+    "source_type": "fbx",
+    "source_file": "xbkgdbu.fbx",
+    "blend": "assets/preview_meshes/xbkgdbu.blend",
+    "preview": "cache/mesh_previews/xbkgdbu.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbkndde": {
+    "id": "xbkndde",
+    "source_type": "fbx",
+    "source_file": "xbkndde.fbx",
+    "blend": "assets/preview_meshes/xbkndde.blend",
+    "preview": "cache/mesh_previews/xbkndde.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbkndhe": {
+    "id": "xbkndhe",
+    "source_type": "fbx",
+    "source_file": "xbkndhe.fbx",
+    "blend": "assets/preview_meshes/xbkndhe.blend",
+    "preview": "cache/mesh_previews/xbkndhe.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xblhegj": {
+    "id": "xblhegj",
+    "source_type": "fbx",
+    "source_file": "xblhegj.fbx",
+    "blend": "assets/preview_meshes/xblhegj.blend",
+    "preview": "cache/mesh_previews/xblhegj.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbmgcgy": {
+    "id": "xbmgcgy",
+    "source_type": "fbx",
+    "source_file": "xbmgcgy.fbx",
+    "blend": "assets/preview_meshes/xbmgcgy.blend",
+    "preview": "cache/mesh_previews/xbmgcgy.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbnhajp": {
+    "id": "xbnhajp",
+    "source_type": "fbx",
+    "source_file": "xbnhajp.fbx",
+    "blend": "assets/preview_meshes/xbnhajp.blend",
+    "preview": "cache/mesh_previews/xbnhajp.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbnjbc3": {
+    "id": "xbnjbc3",
+    "source_type": "fbx",
+    "source_file": "xbnjbc3.fbx",
+    "blend": "assets/preview_meshes/xbnjbc3.blend",
+    "preview": "cache/mesh_previews/xbnjbc3.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbrdfck": {
+    "id": "xbrdfck",
+    "source_type": "fbx",
+    "source_file": "xbrdfck.fbx",
+    "blend": "assets/preview_meshes/xbrdfck.blend",
+    "preview": "cache/mesh_previews/xbrdfck.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbrgfar": {
+    "id": "xbrgfar",
+    "source_type": "fbx",
+    "source_file": "xbrgfar.fbx",
+    "blend": "assets/preview_meshes/xbrgfar.blend",
+    "preview": "cache/mesh_previews/xbrgfar.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbrgfep": {
+    "id": "xbrgfep",
+    "source_type": "fbx",
+    "source_file": "xbrgfep.fbx",
+    "blend": "assets/preview_meshes/xbrgfep.blend",
+    "preview": "cache/mesh_previews/xbrgfep.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbrgfjp": {
+    "id": "xbrgfjp",
+    "source_type": "fbx",
+    "source_file": "xbrgfjp.fbx",
+    "blend": "assets/preview_meshes/xbrgfjp.blend",
+    "preview": "cache/mesh_previews/xbrgfjp.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsfcfs": {
+    "id": "xbsfcfs",
+    "source_type": "fbx",
+    "source_file": "xbsfcfs.fbx",
+    "blend": "assets/preview_meshes/xbsfcfs.blend",
+    "preview": "cache/mesh_previews/xbsfcfs.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsfcgu": {
+    "id": "xbsfcgu",
+    "source_type": "fbx",
+    "source_file": "xbsfcgu.fbx",
+    "blend": "assets/preview_meshes/xbsfcgu.blend",
+    "preview": "cache/mesh_previews/xbsfcgu.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsfdip": {
+    "id": "xbsfdip",
+    "source_type": "fbx",
+    "source_file": "xbsfdip.fbx",
+    "blend": "assets/preview_meshes/xbsfdip.blend",
+    "preview": "cache/mesh_previews/xbsfdip.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsfefc": {
+    "id": "xbsfefc",
+    "source_type": "fbx",
+    "source_file": "xbsfefc.fbx",
+    "blend": "assets/preview_meshes/xbsfefc.blend",
+    "preview": "cache/mesh_previews/xbsfefc.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsgdgh": {
+    "id": "xbsgdgh",
+    "source_type": "fbx",
+    "source_file": "xbsgdgh.fbx",
+    "blend": "assets/preview_meshes/xbsgdgh.blend",
+    "preview": "cache/mesh_previews/xbsgdgh.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsgfgp": {
+    "id": "xbsgfgp",
+    "source_type": "fbx",
+    "source_file": "xbsgfgp.fbx",
+    "blend": "assets/preview_meshes/xbsgfgp.blend",
+    "preview": "cache/mesh_previews/xbsgfgp.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbshbfr": {
+    "id": "xbshbfr",
+    "source_type": "fbx",
+    "source_file": "xbshbfr.fbx",
+    "blend": "assets/preview_meshes/xbshbfr.blend",
+    "preview": "cache/mesh_previews/xbshbfr.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbshdih": {
+    "id": "xbshdih",
+    "source_type": "fbx",
+    "source_file": "xbshdih.fbx",
+    "blend": "assets/preview_meshes/xbshdih.blend",
+    "preview": "cache/mesh_previews/xbshdih.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbshfee": {
+    "id": "xbshfee",
+    "source_type": "fbx",
+    "source_file": "xbshfee.fbx",
+    "blend": "assets/preview_meshes/xbshfee.blend",
+    "preview": "cache/mesh_previews/xbshfee.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsiceg": {
+    "id": "xbsiceg",
+    "source_type": "fbx",
+    "source_file": "xbsiceg.fbx",
+    "blend": "assets/preview_meshes/xbsiceg.blend",
+    "preview": "cache/mesh_previews/xbsiceg.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbslbci": {
+    "id": "xbslbci",
+    "source_type": "fbx",
+    "source_file": "xbslbci.fbx",
+    "blend": "assets/preview_meshes/xbslbci.blend",
+    "preview": "cache/mesh_previews/xbslbci.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbsleem": {
+    "id": "xbsleem",
+    "source_type": "fbx",
+    "source_file": "xbsleem.fbx",
+    "blend": "assets/preview_meshes/xbsleem.blend",
+    "preview": "cache/mesh_previews/xbsleem.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbteejw": {
+    "id": "xbteejw",
+    "source_type": "fbx",
+    "source_file": "xbteejw.fbx",
+    "blend": "assets/preview_meshes/xbteejw.blend",
+    "preview": "cache/mesh_previews/xbteejw.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbtefbk": {
+    "id": "xbtefbk",
+    "source_type": "fbx",
+    "source_file": "xbtefbk.fbx",
+    "blend": "assets/preview_meshes/xbtefbk.blend",
+    "preview": "cache/mesh_previews/xbtefbk.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xbtgah3": {
+    "id": "xbtgah3",
+    "source_type": "fbx",
+    "source_file": "xbtgah3.fbx",
+    "blend": "assets/preview_meshes/xbtgah3.blend",
+    "preview": "cache/mesh_previews/xbtgah3.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xcbefda": {
+    "id": "xcbefda",
+    "source_type": "fbx",
+    "source_file": "xcbefda.fbx",
+    "blend": "assets/preview_meshes/xcbefda.blend",
+    "preview": "cache/mesh_previews/xcbefda.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xcbfbjy": {
+    "id": "xcbfbjy",
+    "source_type": "fbx",
+    "source_file": "xcbfbjy.fbx",
+    "blend": "assets/preview_meshes/xcbfbjy.blend",
+    "preview": "cache/mesh_previews/xcbfbjy.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xcbfdim": {
+    "id": "xcbfdim",
+    "source_type": "fbx",
+    "source_file": "xcbfdim.fbx",
+    "blend": "assets/preview_meshes/xcbfdim.blend",
+    "preview": "cache/mesh_previews/xcbfdim.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xccibem": {
+    "id": "xccibem",
+    "source_type": "fbx",
+    "source_file": "xccibem.fbx",
+    "blend": "assets/preview_meshes/xccibem.blend",
+    "preview": "cache/mesh_previews/xccibem.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xcdeajb": {
+    "id": "xcdeajb",
+    "source_type": "fbx",
+    "source_file": "xcdeajb.fbx",
+    "blend": "assets/preview_meshes/xcdeajb.blend",
+    "preview": "cache/mesh_previews/xcdeajb.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xcghcfe": {
+    "id": "xcghcfe",
+    "source_type": "fbx",
+    "source_file": "xcghcfe.fbx",
+    "blend": "assets/preview_meshes/xcghcfe.blend",
+    "preview": "cache/mesh_previews/xcghcfe.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xckifaf": {
+    "id": "xckifaf",
+    "source_type": "fbx",
+    "source_file": "xckifaf.fbx",
+    "blend": "assets/preview_meshes/xckifaf.blend",
+    "preview": "cache/mesh_previews/xckifaf.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xckjagi": {
+    "id": "xckjagi",
+    "source_type": "fbx",
+    "source_file": "xckjagi.fbx",
+    "blend": "assets/preview_meshes/xckjagi.blend",
+    "preview": "cache/mesh_previews/xckjagi.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  },
+  "xckjajs": {
+    "id": "xckjajs",
+    "source_type": "fbx",
+    "source_file": "xckjajs.fbx",
+    "blend": "assets/preview_meshes/xckjajs.blend",
+    "preview": "cache/mesh_previews/xckjajs.png",
+    "has_alpha": false,
+    "fbx_count": 1
+  }
+}

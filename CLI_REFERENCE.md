@@ -1,0 +1,21 @@
+# CLI-Referenz (`kr-material.exe`)
+
+- `kr-material doctor | version | help | status | gui`
+- `kr-material library scan [dir] | list | stats | refresh | rebuild-index | rebuild-cache | duplicates | validate | watch`
+- `kr-material search "<query>" [--category K] [--channel C] [--resolution N] [--alpha] [--favorite]`
+- `kr-material inspect <id> | validate <id> | rename <id> "<name>" | categorize <id> <cat> | tag <id> --add/--remove <csv> | favorite <id> --set true|false`
+- `kr-material preview <id> [--geometry sphere|cube|cylinder|plane|disp] [--alpha] [--output file.png]`
+- `kr-material compare <id1> <id2> [--output file.png]`
+- `kr-material import <zip_or_dir> | export <id> --output file.zip`
+- `kr-material fbx inspect <file.fbx> | extract <file.fbx> [--output dir] [--embedded-only] [--backend native|blender] | import <file.fbx>`
+- `kr-material blender install-addon | status | instances | scenes | objects | selected | materials | slots --object <name> | apply <mat> [...] | apply-batch <json> | undo | export-asset <mat> --output <dir> | export-library [--pack-textures] --output <file.blend> | export-mesh <mat> --format fbx|glb|obj|all --output <dir_or_file> | export-custom-mesh --material <id> [--obj <deformed.obj>] [--tex-dir <dir>] --format fbx|glb|obj|all --output <path>`
+- `kr-material texture sync <mat> [--basecolor <file>] [--brightness N] [--contrast N] [--saturation N] [--hue N] [--roughness-offset F] [--normal-strength F] --output <dir>`
+- `kr-material engine list [--source all|garment|viking] [--search "<q>"]`
+- `kr-material engine generate-viking --item <id> [--material <m>] [--detail 1|2|3] [--seed N] [--output <dir>]`
+- `kr-material engine generate-garment --item <id> [--fit tight|regular|relaxed|oversized] [--lod 0|1|2] [--output <dir>]`
+- `kr-material fit surface-fit --target <mesh> --source <mesh> [--clearance-mm 4] [--smooth 3] [--mode nearest|normal] [--output <dir>]`
+- `kr-material fit contact-fit --target <mesh> [--region all|top|front|back|band] [--offset-mm 4] [--thickness-mm 6] [--bevel-mm 1.5] [--smooth 2] [--output <dir>]`
+- `kr-material fit physics-fit --target <mesh> --source <mesh> [--frames 24] [--mass 0.35] [--tension 15] [--bending 5] [--collision-mm 3] [--output <dir>]`
+- `kr-material fit rig-transfer --rig-source <rigged_mesh> --target <mesh> [--max-influences 4] [--smooth 2] [--output <dir>]`
+- `kr-material mcp serve`
+- Globale Optionen: `--help`, `--version`, `--json`, `--verbose`, `--quiet`, `--timeout`, `--library`, `--instance`, `--dry-run`, `--no-overwrite`.

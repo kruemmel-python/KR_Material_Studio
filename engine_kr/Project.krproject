@@ -1,0 +1,8 @@
+[project]
+name = "KR_Material_Studio"
+version = "2.0.0"
+entry = "main.kr"
+target_type = "console"
+
+[build]
+cpp_standard = "c++20"

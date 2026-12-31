@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "kr-material-studio": {
+      "command": "H:\\KR_Flugstudio\\KR_Material_Viewer\\KR_BUILD\\kr-material.exe",
+      "args": ["mcp", "serve"],
+      "env": {}
+    }
+  }
+}

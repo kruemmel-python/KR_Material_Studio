@@ -1,0 +1,12 @@
+{
+  "name": "kr-material-studio",
+  "version": "2.0.0",
+  "description": "Local PBR Material Library, Native FBX Texture Extractor, Blender 5.3 Material Bridge & MCP Server.",
+  "mcpServers": {
+    "kr-material-studio": {
+      "command": "H:\\KR_Flugstudio\\KR_Material_Viewer\\KR_BUILD\\kr-material.exe",
+      "args": ["mcp", "serve"]
+    }
+  },
+  "skills": ["../skills/kr-material-studio/SKILL.md"]
+}

@@ -1,0 +1,33 @@
+#include <iostream>
+#include <filesystem>
+#include <string>
+
+#ifdef _WIN32
+extern "C" {
+    void* __stdcall LoadLibraryA(const char* lpLibFileName);
+    void* __stdcall GetProcAddress(void* hModule, const char* lpProcName);
+    int __stdcall FreeLibrary(void* hLibModule);
+}
+#endif
+
+int main(int argc, char** argv) {
+    std::string mode = (argc > 1) ? argv[1] : "verify";
+    std::cout << "KR Material Studio v2.0.0 (KR Compiler ABI Check)\n";
+#ifdef _WIN32
+    void* dll = LoadLibraryA("KR_BUILD\\kr_mat_core.dll");
+    if (!dll) dll = LoadLibraryA("kr_mat_core.dll");
+    if (!dll) dll = LoadLibraryA("..\\KR_BUILD\\kr_mat_core.dll");
+    if (!dll) {
+        std::cerr << "ERROR: kr_mat_core.dll not found\n";
+        return 1;
+    }
+    auto fn_ver = reinterpret_cast<int(*)()>(GetProcAddress(dll, "kr_mat_abi_version"));
+    int ver = fn_ver ? fn_ver() : -1;
+    std::cout << "Rust Core ABI Version: " << ver << "\n";
+    FreeLibrary(dll);
+    return (ver == 2) ? 0 : 2;
+    (void)mode;
+#else
+    return 0;
+#endif
+}
