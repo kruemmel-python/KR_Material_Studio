@@ -141,9 +141,10 @@ kr-material blender export-mesh wk1ncbxja --format all --output test_output\mesh
 kr-material texture sync wk1ncbxja --brightness 12 --hue 40 --normal-strength 2.2 --output test_output\edited_materials\wk1ncbxja_autumn
 kr-material blender export-custom-mesh --material wk1ncbxja --obj deformed.obj --tex-dir test_output\edited_materials\wk1ncbxja_autumn --format glb --output out.glb
 
-:: Mesh-Engine (erfordert lokale KR-Garment-Studio / -objekts Installationen)
+:: Mesh-Engine (952 Meshes: 9 Native + 300 Astrid + 300 Eirik + 100 Objekte + 174 Outfits + 69 Szenen)
 kr-material engine list --source all
-kr-material engine generate-viking --item Langhaustisch --material aged_oak --detail 2 --seed 42
+kr-material engine generate-viking --item WikingerLanghaus --material aged_oak --secondary-material nordic_pine --length 12.0 --width 5.6 --height 4.4 --detail 2 --seed 42
+kr-material blender assign-region --input WikingerLanghaus.glb --rules langhaus_rules.json --output WikingerLanghaus_2Hoelzer.blend --export-glb WikingerLanghaus_2Hoelzer.glb --render preview.png
 kr-material engine generate-garment --item polohemd --fit regular --lod 0
 
 :: Universelles Fit & Rig Studio
@@ -152,7 +153,7 @@ kr-material fit contact-fit --target Langhaustisch.obj --region top --offset-mm 
 kr-material fit physics-fit --target Langhaustisch.obj --source drape_cloth.obj --frames 36 --collision-mm 5
 kr-material fit rig-transfer --rig-source polohemd.glb --target t_shirt.obj --max-influences 4 --smooth 2
 
-:: MCP-Server für KI-Agenten (37 Tools über stdio)
+:: MCP-Server für KI-Agenten (38 Tools über stdio)
 kr-material mcp serve
 ```
 
@@ -160,7 +161,17 @@ Vollständige Referenzen: [CLI_REFERENCE.md](CLI_REFERENCE.md) · [MCP_REFERENCE
 
 ---
 
-## MCP-Einbindung (`plugins/mcp/mcp.json`)
+## Antigravity-Plugin (`/kr-mesh`) & MCP-Einbindung
+
+Das fertige Antigravity-Plugin liegt unter [`plugins/kr-mesh/`](plugins/kr-mesh/) (`plugin.json`, `mcp_config.json`, `skills/kr-mesh/SKILL.md`, `rules/AGENTS.md`, `README.md`) und bindet **alle 38 MCP-Tools** sowie den Skill **`/kr-mesh`** ein.
+
+**Installation unter Windows:**
+```powershell
+Copy-Item -Recurse -Force "plugins\kr-mesh" "$env:USERPROFILE\.gemini\config\plugins\kr-mesh"
+```
+Danach ist das Plugin in Antigravity direkt mit **`/kr-mesh`** aufrufbar (Pfade in `mcp_config.json` ggf. an den eigenen Installationsort anpassen).
+
+Generische MCP-Konfiguration (`plugins/mcp/mcp.json`):
 
 ```json
 {
@@ -180,7 +191,7 @@ Vollständige Referenzen: [CLI_REFERENCE.md](CLI_REFERENCE.md) · [MCP_REFERENCE
 
 - **[dokumentation.md](dokumentation.md)** — vollständige Entwicklerdokumentation (Architektur, C-ABI v2, Codebeispiele, Algorithmen, Erweiterungsleitfaden)
 - **[CLI_REFERENCE.md](CLI_REFERENCE.md)** — sämtliche CLI-Befehle & Optionen
-- **[MCP_REFERENCE.md](MCP_REFERENCE.md)** — alle 37 MCP-Tools
+- **[MCP_REFERENCE.md](MCP_REFERENCE.md)** — alle 38 MCP-Tools
 - **[BLENDER_INTEGRATION.md](BLENDER_INTEGRATION.md)** — Live-Bridge & Headless-Worker
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** · **[TEST_REPORT.md](TEST_REPORT.md)** · **[PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)**
 

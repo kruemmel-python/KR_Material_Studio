@@ -1,0 +1,17 @@
+{
+  "name": "kr-mesh",
+  "displayName": "KR Mesh & Material Studio V_2",
+  "version": "2.1.0",
+  "description": "KR Material Studio V_2: 952 Meshes (Native, Astrid, Eirik, Objekte, Outfits-2.0, Szenen), PBR-Materialbibliothek, CLI/MCP Region-Zuweisung (assign-region), Fit & Rig Studio sowie Blender 5.3.1 Bridge über /kr-mesh.",
+  "author": {
+    "name": "kruemmel-python",
+    "url": "https://github.com/kruemmel-python/KR_Material_Studio"
+  },
+  "homepage": "https://github.com/kruemmel-python/KR_Material_Studio",
+  "repository": "https://github.com/kruemmel-python/KR_Material_Studio",
+  "suggestedPrompts": [
+    "Baue ein Wikinger-Langhaus mit charred_wood-Dach und nordic_pine-Wänden und rendere eine Vorschau",
+    "Suche eine 2K-Felsentextur, prüfe sie und weise sie in Blender dem Objekt Mountain zu",
+    "Führe einen Surface Fit oder Rig Transfer zwischen zwei Meshes aus"
+  ]
+}

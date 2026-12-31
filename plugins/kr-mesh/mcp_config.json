@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "kr-mesh": {
+      "command": "H:\\KR_Flugstudio\\V_2\\KR_BUILD\\kr-material.exe",
+      "args": [
+        "mcp",
+        "serve"
+      ],
+      "cwd": "H:\\KR_Flugstudio\\V_2",
+      "timeoutSeconds": 180
+    }
+  }
+}
