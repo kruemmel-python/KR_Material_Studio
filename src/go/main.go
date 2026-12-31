@@ -764,6 +764,28 @@ func executeCommand(c *Core, root string, opts GlobalOpts, cmd []string) (int, s
 				return exitIO, errJSON(exitIO, err.Error())
 			}
 			return exitOK, resp
+		case "assign-region":
+			_ = ensureDB(c, root, opts)
+			hArgs := []string{"assign-region", "--db", dp, "--root", root}
+			for _, fl := range []string{
+				"--blend", "--input", "--output", "--object", "--material", "--tex-dir",
+				"--slot", "--slot-name", "--source-slot", "--source-slot-name",
+				"--min-z", "--max-z", "--min-z-rel", "--max-z-rel",
+				"--normal-up-min", "--normal-up-max", "--normal-abs-z-max",
+				"--rules", "--export-obj", "--export-glb", "--export-fbx", "--render",
+			} {
+				if v, ok := getFlagVal(cmd, fl); ok {
+					hArgs = append(hArgs, fl, v)
+				}
+			}
+			if hasFlag(cmd, "--world") {
+				hArgs = append(hArgs, "--world")
+			}
+			res, err := runHeadlessBlender(root, hArgs, opts.TimeoutSec)
+			if err != nil {
+				return exitInternal, errJSON(exitInternal, err.Error())
+			}
+			return exitOK, res
 		case "apply-batch":
 			if len(cmd) < 3 {
 				return exitInvalid, errJSON(exitInvalid, "usage: blender apply-batch <assignments.json>")
@@ -950,13 +972,89 @@ func executeCommand(c *Core, root string, opts GlobalOpts, cmd []string) (int, s
 				out["viking_count"] = len(vList)
 				out["viking_items"] = vList
 			}
+			if src == "all" || src == "garment" || src == "factory" {
+				var gAstrid, gEirik []map[string]string
+				for _, fig := range []string{"Astrid", "Eirik"} {
+					fRoot := filepath.Join(`H:\KR-Garment-Studio\exports\Factory-2.0`, fig)
+					entries, err := os.ReadDir(fRoot)
+					if err != nil {
+						continue
+					}
+					for _, de := range entries {
+						if !de.IsDir() {
+							continue
+						}
+						obj := filepath.Join(fRoot, de.Name(), "garment.obj")
+						if _, err := os.Stat(obj); err != nil {
+							continue
+						}
+						nm := de.Name()
+						if dash := strings.Index(nm, "-"); dash >= 0 && dash+1 < len(nm) {
+							nm = nm[dash+1:]
+						}
+						if q == "" || strings.Contains(strings.ToLower(fig+" "+nm), q) {
+							rec := map[string]string{"id": nm, "figure": fig, "path": obj}
+							if fig == "Astrid" {
+								gAstrid = append(gAstrid, rec)
+							} else {
+								gEirik = append(gEirik, rec)
+							}
+						}
+					}
+				}
+				out["factory_astrid_count"] = len(gAstrid)
+				out["factory_eirik_count"] = len(gEirik)
+				out["factory_eirik_items"] = gEirik
+			}
+			if src == "all" || src == "outfits" {
+				var oList []map[string]string
+				oRoot := `H:\KR-Garment-Studio\exports\Outfits-2.0`
+				_ = filepath.WalkDir(oRoot, func(path string, d os.DirEntry, err error) error {
+					if err != nil || d.IsDir() {
+						return nil
+					}
+					ext := strings.ToLower(filepath.Ext(d.Name()))
+					if ext == ".glb" || ext == ".obj" {
+						rel, _ := filepath.Rel(oRoot, path)
+						cat := filepath.ToSlash(filepath.Dir(rel))
+						nm := strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))
+						if q == "" || strings.Contains(strings.ToLower(cat+" "+nm), q) {
+							oList = append(oList, map[string]string{"id": nm, "category": cat, "path": path})
+						}
+					}
+					return nil
+				})
+				out["outfits_count"] = len(oList)
+				out["outfits_items"] = oList
+			}
+			if src == "all" || src == "scenes" {
+				var sList []map[string]string
+				sRoot := `H:\KR-Garment-Studio-objekts\exports\scenes`
+				_ = filepath.WalkDir(sRoot, func(path string, d os.DirEntry, err error) error {
+					if err != nil || d.IsDir() {
+						return nil
+					}
+					ext := strings.ToLower(filepath.Ext(d.Name()))
+					if ext == ".glb" || ext == ".obj" {
+						rel, _ := filepath.Rel(sRoot, path)
+						cat := filepath.ToSlash(filepath.Dir(rel))
+						nm := strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))
+						if q == "" || strings.Contains(strings.ToLower(cat+" "+nm), q) {
+							sList = append(sList, map[string]string{"id": nm, "category": cat, "path": path})
+						}
+					}
+					return nil
+				})
+				out["scenes_count"] = len(sList)
+				out["scenes_items"] = sList
+			}
 			b, _ := json.Marshal(out)
 			return exitOK, string(b)
 
 		case "generate-viking":
 			item, ok := getFlagVal(cmd, "--item")
 			if !ok {
-				return exitInvalid, errJSON(exitInvalid, "usage: engine generate-viking --item <id> [--material <m>] [--detail 1|2|3] [--seed N] [--output <dir>]")
+				return exitInvalid, errJSON(exitInvalid, "usage: engine generate-viking --item <id> [--material <m>] [--secondary-material <m2>] [--length L] [--width W] [--height H] [--detail 1|2|3] [--ornament F] [--wear F] [--seed N] [--texture-resolution R] [--output <dir>]")
 			}
 			mat, _ := getFlagVal(cmd, "--material")
 			if mat == "" {
@@ -975,26 +1073,39 @@ func executeCommand(c *Core, root string, opts GlobalOpts, cmd []string) (int, s
 				outDir = filepath.Join(root, "test_output", "engine_meshes", "viking_"+item)
 			}
 			_ = os.MkdirAll(outDir, 0o755)
+			vArgs := []string{"/c", `H:\KR-Garment-Studio-objekts\KR_VIKING.cmd`,
+				"create", "--item", item, "--material", mat, "--detail", detail, "--seed", seed,
+				"--formats", "obj", "glb", "fbx", "--out", outDir}
+			copyMats := []string{mat}
+			if sec, ok2 := getFlagVal(cmd, "--secondary-material"); ok2 && sec != "" {
+				vArgs = append(vArgs, "--secondary-material", sec)
+				copyMats = append(copyMats, sec)
+			}
+			for _, fl := range []string{"--length", "--width", "--height", "--ornament", "--wear", "--texture-resolution"} {
+				if v, ok2 := getFlagVal(cmd, fl); ok2 && v != "" {
+					vArgs = append(vArgs, fl, v)
+				}
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(opts.TimeoutSec)*time.Second)
 			defer cancel()
-			ec := exec.CommandContext(ctx, "cmd", "/c", `H:\KR-Garment-Studio-objekts\KR_VIKING.cmd`,
-				"create", "--item", item, "--material", mat, "--detail", detail, "--seed", seed,
-				"--formats", "obj", "glb", "fbx", "--out", outDir)
+			ec := exec.CommandContext(ctx, "cmd", vArgs...)
 			raw, err := ec.CombinedOutput()
 			if err != nil {
 				return exitInternal, errJSON(exitInternal, strings.TrimSpace(string(raw))+": "+err.Error())
 			}
 			// Copy real PBR textures from Viking Material/<mat> right beside the generated .obj!
-			vMatDir := filepath.Join(`H:\KR-Garment-Studio-objekts\Material`, mat)
-			if ents, e2 := os.ReadDir(vMatDir); e2 == nil {
-				for _, e := range ents {
-					if e.IsDir() {
-						continue
-					}
-					lo := strings.ToLower(e.Name())
-					if strings.HasSuffix(lo, ".png") || strings.HasSuffix(lo, ".jpg") {
-						if b, er := os.ReadFile(filepath.Join(vMatDir, e.Name())); er == nil {
-							_ = os.WriteFile(filepath.Join(outDir, e.Name()), b, 0o644)
+			for _, cm := range copyMats {
+				vMatDir := filepath.Join(`H:\KR-Garment-Studio-objekts\Material`, cm)
+				if ents, e2 := os.ReadDir(vMatDir); e2 == nil {
+					for _, e := range ents {
+						if e.IsDir() {
+							continue
+						}
+						lo := strings.ToLower(e.Name())
+						if strings.HasSuffix(lo, ".png") || strings.HasSuffix(lo, ".jpg") {
+							if b, er := os.ReadFile(filepath.Join(vMatDir, e.Name())); er == nil {
+								_ = os.WriteFile(filepath.Join(outDir, e.Name()), b, 0o644)
+							}
 						}
 					}
 				}
@@ -1159,6 +1270,7 @@ func mcpToolDefs() []map[string]any {
 		mk("kr_blender_material_slots", "List material slots on a Blender object.", map[string]any{"object": str("Object name"), "instance": str("Optional instance id")}, []string{"object"}),
 		mk("kr_blender_apply_material", "Apply a PBR material to a Blender mesh (live bridge or headless .blend).", map[string]any{"material": str("Material ID"), "object": str("Object name"), "slot": num("Material slot"), "blend": str("Optional headless .blend input"), "output": str("Optional headless .blend output"), "instance": str("Optional instance id")}, []string{"material"}),
 		mk("kr_blender_apply_batch", "Apply batch JSON assignments to Blender.", map[string]any{"assignments_path": str("JSON file path"), "blend": str("Optional headless .blend input"), "output": str("Optional headless .blend output")}, []string{"assignments_path"}),
+		mk("kr_blender_assign_region", "Assign PBR materials (from KR DB or Viking library) to specific polygon regions (by height Z, relative Z, normal direction, and/or source slot) in any .blend/.obj/.glb/.fbx mesh, with optional OBJ/GLB/FBX export and EEVEE preview render.", map[string]any{"blend": str("Input .blend path"), "input": str("Input .obj/.glb/.gltf/.fbx path"), "output": str("Output .blend path"), "object": str("Optional mesh object name"), "material": str("Material ID (KR DB or Viking Material folder)"), "slot": num("Target slot index (-1 = append new slot)"), "slot_name": str("Optional new slot material name"), "source_slot": num("Filter polygons by source slot index"), "min_z_rel": num("Relative min height 0..1"), "max_z_rel": num("Relative max height 0..1"), "normal_up_min": num("Min normal.z (e.g. 0.25 for sloped roofs)"), "normal_abs_z_max": num("Max |normal.z| (e.g. 0.2 for vertical walls)"), "rules": str("Optional JSON rules file for multi-region assignment"), "export_obj": str("Optional output .obj path"), "export_glb": str("Optional output .glb path"), "export_fbx": str("Optional output .fbx path"), "render": str("Optional preview PNG render path")}, nil),
 		mk("kr_blender_undo", "Undo last operation in connected Blender instance.", map[string]any{"instance": str("Optional instance id")}, nil),
 		mk("kr_blender_export_asset", "Export a single material as a Blender Asset .blend file.", map[string]any{"material": str("Material ID"), "output": str("Output directory")}, []string{"material", "output"}),
 		mk("kr_blender_export_library", "Export the entire material library as a standalone .blend file.", map[string]any{"output": str("Output .blend path"), "pack_textures": boo("Pack textures")}, []string{"output"}),
@@ -1166,7 +1278,7 @@ func mcpToolDefs() []map[string]any {
 		mk("kr_blender_export_custom_mesh", "Export a deformed OBJ mesh and/or edited texture directory with embedded PBR textures as FBX, GLB, OBJ, or all.", map[string]any{"material": str("Material ID"), "obj": str("Optional deformed OBJ path"), "tex_dir": str("Optional edited textures directory"), "format": str("fbx|glb|obj|all"), "output": str("Output directory or file")}, []string{"material"}),
 		mk("kr_texture_sync", "Edit a material BaseColor texture and automatically adapt Normal, Height, Roughness, AO, and Opacity_Mask maps.", map[string]any{"material": str("Material ID"), "basecolor": str("Optional edited BaseColor image"), "brightness": num("Brightness -100..100"), "contrast": num("Contrast -100..100"), "saturation": num("Saturation -100..100"), "hue": num("Hue shift degrees"), "roughness_offset": num("Roughness offset"), "normal_strength": num("Normal strength"), "output": str("Output directory")}, []string{"material"}),
 		mk("kr_engine_list", "List procedural mesh generators from KR-Garment-Studio (300 cuts) and KR-Garment-Studio-objekts (100 objects).", map[string]any{"source": str("all|garment|viking"), "search": str("Optional filter query")}, nil),
-		mk("kr_engine_generate_viking", "Generate a 3D object mesh via H:\\KR-Garment-Studio-objekts (100 Viking/world generators).", map[string]any{"item": str("Catalog item ID e.g. Langhaustisch"), "material": str("Material name"), "detail": num("1|2|3"), "seed": num("Seed integer"), "output": str("Output directory")}, []string{"item"}),
+		mk("kr_engine_generate_viking", "Generate a 3D object mesh via H:\\KR-Garment-Studio-objekts (100 Viking/world generators).", map[string]any{"item": str("Catalog item ID e.g. Langhaustisch or WikingerLanghaus"), "material": str("Primary material name"), "secondary_material": str("Optional secondary material name"), "length": num("Optional length in meters"), "width": num("Optional width in meters"), "height": num("Optional height in meters"), "ornament": num("Optional ornament factor 0..1"), "wear": num("Optional wear factor 0..1"), "texture_resolution": num("512|1024|2048|4096"), "detail": num("1|2|3"), "seed": num("Seed integer"), "output": str("Output directory")}, []string{"item"}),
 		mk("kr_engine_generate_garment", "Generate a parametric garment mesh via H:\\KR-Garment-Studio (300 cuts).", map[string]any{"item": str("Garment cut ID e.g. polohemd"), "fit": str("tight|regular|relaxed|oversized"), "lod": num("0|1|2"), "output": str("Output directory")}, []string{"item"}),
 		mk("kr_fit_surface", "Conform any source mesh onto any target mesh surface with BVH clearance and Laplacian smoothing.", map[string]any{"target": str("Target mesh path"), "source": str("Source mesh path"), "clearance_mm": num("Clearance in mm"), "smooth": num("Smoothing iterations"), "mode": str("nearest|normal"), "output": str("Output directory")}, []string{"target", "source"}),
 		mk("kr_fit_contact", "Generate a rigid form-fitting shell (armor, robot plate, vehicle panel, shroud) over any target mesh.", map[string]any{"target": str("Target mesh path"), "region": str("all|top|front|back|band"), "offset_mm": num("Offset in mm"), "thickness_mm": num("Wall thickness in mm"), "bevel_mm": num("Bevel width in mm"), "smooth": num("Smoothing iterations"), "output": str("Output directory")}, []string{"target"}),
@@ -1323,6 +1435,21 @@ func runMCPServer(c *Core, root string, opts GlobalOpts) int {
 				if out := s("output"); out != "" {
 					cmd = append(cmd, "--output", out)
 				}
+			case "kr_blender_assign_region":
+				cmd = []string{"blender", "assign-region"}
+				for _, kv := range [][2]string{
+					{"blend", "--blend"}, {"input", "--input"}, {"output", "--output"}, {"object", "--object"},
+					{"material", "--material"}, {"tex_dir", "--tex-dir"}, {"slot", "--slot"}, {"slot_name", "--slot-name"},
+					{"source_slot", "--source-slot"}, {"source_slot_name", "--source-slot-name"},
+					{"min_z", "--min-z"}, {"max_z", "--max-z"}, {"min_z_rel", "--min-z-rel"}, {"max_z_rel", "--max-z-rel"},
+					{"normal_up_min", "--normal-up-min"}, {"normal_up_max", "--normal-up-max"}, {"normal_abs_z_max", "--normal-abs-z-max"},
+					{"rules", "--rules"}, {"export_obj", "--export-obj"}, {"export_glb", "--export-glb"},
+					{"export_fbx", "--export-fbx"}, {"render", "--render"},
+				} {
+					if v, ok := p.Arguments[kv[0]]; ok {
+						cmd = append(cmd, kv[1], fmt.Sprint(v))
+					}
+				}
 			case "kr_blender_undo":
 				cmd = []string{"blender", "undo"}
 			case "kr_blender_export_asset":
@@ -1377,17 +1504,16 @@ func runMCPServer(c *Core, root string, opts GlobalOpts) int {
 				}
 			case "kr_engine_generate_viking":
 				cmd = []string{"engine", "generate-viking", "--item", s("item")}
-				if m := s("material"); m != "" {
-					cmd = append(cmd, "--material", m)
-				}
-				if v, ok := p.Arguments["detail"]; ok {
-					cmd = append(cmd, "--detail", fmt.Sprint(v))
-				}
-				if v, ok := p.Arguments["seed"]; ok {
-					cmd = append(cmd, "--seed", fmt.Sprint(v))
-				}
-				if o := s("output"); o != "" {
-					cmd = append(cmd, "--output", o)
+				for _, kv := range [][2]string{
+					{"material", "--material"}, {"secondary_material", "--secondary-material"},
+					{"length", "--length"}, {"width", "--width"}, {"height", "--height"},
+					{"ornament", "--ornament"}, {"wear", "--wear"},
+					{"texture_resolution", "--texture-resolution"}, {"detail", "--detail"},
+					{"seed", "--seed"}, {"output", "--output"},
+				} {
+					if v, ok := p.Arguments[kv[0]]; ok {
+						cmd = append(cmd, kv[1], fmt.Sprint(v))
+					}
 				}
 			case "kr_engine_generate_garment":
 				cmd = []string{"engine", "generate-garment", "--item", s("item")}

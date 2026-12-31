@@ -376,7 +376,14 @@ enum MeshCtrlID {
     ME_SLD_SX, ME_SLD_SY, ME_SLD_SZ,
     ME_BTN_WIRE, ME_BTN_BAKE, ME_BTN_UNDO, ME_BTN_RESET,
     ME_BTN_TEX_EDIT, ME_BTN_SAVE_FBX, ME_BTN_SAVE_GLB, ME_BTN_SAVE_OBJ,
+    ME_COMBO_DBMAT, ME_BTN_APPLY_DBMAT,
     ME_STATUS
+};
+
+struct MeshDbMatOption {
+    std::string id;
+    std::string label;
+    fs::path dir;
 };
 
 struct MeshEditorState {
@@ -398,8 +405,12 @@ struct MeshEditorState {
     double mvMat[16]{}, prMat[16]{};
     int vp[4]{0, 0, 1, 1};
     EditableMesh mesh;
+    std::string texMatId; // optional database material ID when reassigned!
+    std::string engineKey; // unique Mesh-Engine item key (e.g. "native:6") so changes apply ONLY to that mesh!
+    std::vector<MeshDbMatOption> dbMats;
     std::string statusText = "Bereit";
     std::function<void(const std::string&, const fs::path&)> openTexEditorCb;
+    std::function<void(const std::string&, const std::string&, const EditableMesh&, const fs::path&)> onApplyBackCb;
     std::function<std::pair<DWORD, std::string>(const std::string&)> runCliCb;
     fs::path rootDir;
 };
@@ -431,7 +442,7 @@ inline void meUploadTexture(const fs::path& dirHint = {}) {
                          (!gME.mesh.texDirOverride.empty() && fs::is_directory(gME.mesh.texDirOverride)) ? gME.mesh.texDirOverride :
                          gME.mesh.sourceObjDir;
 
-    std::string id = gME.mesh.matId;
+    std::string id = gME.texMatId.empty() ? gME.mesh.matId : gME.texMatId;
     std::vector<std::string> cands = {
         id + "_BaseColor_RGBA.png", "BaseColor_RGBA.png",
         id + "_BaseColor.png", "BaseColor.png",
@@ -441,6 +452,15 @@ inline void meUploadTexture(const fs::path& dirHint = {}) {
     fs::path found;
     for (const auto& c : cands) {
         if (fs::is_regular_file(searchDir / c)) { found = searchDir / c; break; }
+    }
+    if (found.empty() && fs::is_directory(searchDir)) {
+        for (const auto& e : fs::directory_iterator(searchDir)) {
+            if (!e.is_regular_file()) continue;
+            std::string lo = e.path().filename().string();
+            std::transform(lo.begin(), lo.end(), lo.begin(), [](unsigned char c){ return char(std::tolower(c)); });
+            if ((lo.find("basecolor") != std::string::npos || lo.find("albedo") != std::string::npos || lo.find("diffuse") != std::string::npos) &&
+                (lo.ends_with(".png") || lo.ends_with(".jpg") || lo.ends_with(".jpeg"))) { found = e.path(); break; }
+        }
     }
     if (found.empty() && searchDir != gME.mesh.sourceObjDir) {
         for (const auto& c : cands) {
@@ -859,7 +879,8 @@ inline void meExportFormat(const char* fmt, bool showDialog) {
     }
     meSetStatus(std::string("Exportiere ") + fmt + " (Blender 5.3.1, bitte warten)...");
     if (gME.wnd) UpdateWindow(gME.wnd);
-    std::string args = "blender export-custom-mesh --material " + gME.mesh.matId +
+    std::string exportMatId = gME.texMatId.empty() ? gME.mesh.matId : gME.texMatId;
+    std::string args = "blender export-custom-mesh --material " + exportMatId +
                        " --obj \"" + tmpObj.string() + "\" --format " + fmt +
                        " --output \"" + target.string() + "\"";
     if (!gME.mesh.texDirOverride.empty() && fs::is_directory(gME.mesh.texDirOverride))
@@ -911,30 +932,36 @@ inline void meLayoutControls(HWND wnd) {
         if (HWND hWnd = GetDlgItem(wnd, id)) MoveWindow(hWnd, x, yy, w, h, TRUE);
     };
 
-    mvL(0, y); y += 26;
+    mvL(0, y); y += 24;
     if (HWND cb = GetDlgItem(wnd, ME_COMBO_TOOL)) MoveWindow(cb, px, y, panelW, 200, TRUE);
-    y += 40;
-    mvL(1, y); y += 26; mvS(ME_SLD_RADIUS, y); y += 30;
-    mvL(2, y); y += 26; mvS(ME_SLD_STRENGTH, y); y += 34;
-    mvL(3, y); y += 26; mvS(ME_SLD_TWIST, y); y += 30;
-    mvL(4, y); y += 26; mvS(ME_SLD_BEND, y); y += 30;
-    mvL(5, y); y += 26; mvS(ME_SLD_TAPER, y); y += 30;
-    mvL(6, y); y += 26; mvS(ME_SLD_NOISE, y); y += 30;
-    mvL(7, y); y += 26; mvS(ME_SLD_SX, y); y += 26; mvS(ME_SLD_SY, y); y += 26; mvS(ME_SLD_SZ, y); y += 34;
+    y += 38;
+    mvL(1, y); y += 23; mvS(ME_SLD_RADIUS, y, 22); y += 26;
+    mvL(2, y); y += 23; mvS(ME_SLD_STRENGTH, y, 22); y += 28;
+    mvL(3, y); y += 23; mvS(ME_SLD_TWIST, y, 22); y += 26;
+    mvL(4, y); y += 23; mvS(ME_SLD_BEND, y, 22); y += 26;
+    mvL(5, y); y += 23; mvS(ME_SLD_TAPER, y, 22); y += 26;
+    mvL(6, y); y += 23; mvS(ME_SLD_NOISE, y, 22); y += 26;
+    mvL(7, y); y += 23; mvS(ME_SLD_SX, y, 20); y += 22; mvS(ME_SLD_SY, y, 20); y += 22; mvS(ME_SLD_SZ, y, 20); y += 28;
+
+    // Texture assignment from material database
+    mvL(9, y); y += 24;
+    if (HWND dc = GetDlgItem(wnd, ME_COMBO_DBMAT)) MoveWindow(dc, px, y, panelW - 122, 300, TRUE);
+    mvB(ME_BTN_APPLY_DBMAT, px + panelW - 116, y, 116, 30);
+    y += 38;
 
     int bw3 = (panelW - 12) / 3;
     int bw2 = (panelW - 6) / 2;
-    mvB(ME_BTN_WIRE, px, y, bw3);
-    mvB(ME_BTN_BAKE, px + bw3 + 6, y, bw3);
-    mvB(ME_BTN_UNDO, px + 2 * (bw3 + 6), y, panelW - 2 * (bw3 + 6));
+    mvB(ME_BTN_WIRE, px, y, bw3, 30);
+    mvB(ME_BTN_BAKE, px + bw3 + 6, y, bw3, 30);
+    mvB(ME_BTN_UNDO, px + 2 * (bw3 + 6), y, panelW - 2 * (bw3 + 6), 30);
+    y += 36;
+    mvB(ME_BTN_RESET, px, y, bw2, 30);
+    mvB(ME_BTN_TEX_EDIT, px + bw2 + 6, y, panelW - bw2 - 6, 30);
     y += 38;
-    mvB(ME_BTN_RESET, px, y, bw2);
-    mvB(ME_BTN_TEX_EDIT, px + bw2 + 6, y, panelW - bw2 - 6);
-    y += 42;
     mvL(8, y); y += 24;
-    mvB(ME_BTN_SAVE_FBX, px, y, bw3);
-    mvB(ME_BTN_SAVE_GLB, px + bw3 + 6, y, bw3);
-    mvB(ME_BTN_SAVE_OBJ, px + 2 * (bw3 + 6), y, panelW - 2 * (bw3 + 6));
+    mvB(ME_BTN_SAVE_FBX, px, y, bw3, 30);
+    mvB(ME_BTN_SAVE_GLB, px + bw3 + 6, y, bw3, 30);
+    mvB(ME_BTN_SAVE_OBJ, px + 2 * (bw3 + 6), y, panelW - 2 * (bw3 + 6), 30);
 
     if (gME.status) MoveWindow(gME.status, 12, ch - 32, cw - 24, 26, TRUE);
 }
@@ -1013,7 +1040,13 @@ inline LRESULT CALLBACK meWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         mkBtn("GLB + Tex", ME_BTN_SAVE_GLB);
         mkBtn("OBJ + Tex", ME_BTN_SAVE_OBJ);
 
-        gME.status = CreateWindowA("STATIC", "Bereit", WS_CHILD | WS_VISIBLE, 12, 760, 1360, 26,
+        mkLbl("Textur aus Datenbank zuweisen:");
+        HWND dm = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 268, 300,
+                                wnd, reinterpret_cast<HMENU>(ME_COMBO_DBMAT), nullptr, nullptr);
+        SendMessageA(dm, WM_SETFONT, reinterpret_cast<WPARAM>(fnt), TRUE);
+        mkBtn("Zuweisen", ME_BTN_APPLY_DBMAT);
+
+        gME.status = CreateWindowA("STATIC", "Bereit", WS_CHILD | WS_VISIBLE | SS_NOPREFIX, 12, 760, 1360, 26,
                                    wnd, reinterpret_cast<HMENU>(ME_STATUS), nullptr, nullptr);
         SendMessageA(gME.status, WM_SETFONT, reinterpret_cast<WPARAM>(fnt), TRUE);
         meLayoutControls(wnd);
@@ -1048,7 +1081,13 @@ inline LRESULT CALLBACK meWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (id == ME_BTN_BAKE) {
             gME.mesh.bakeDeformers();
             meSyncSlidersFromState();
-            meSetStatus("Verformung übernommen (Undo verfügbar).");
+            if (gME.onApplyBackCb && !gME.engineKey.empty()) {
+                std::string tId = gME.texMatId.empty() ? gME.mesh.matId : gME.texMatId;
+                gME.onApplyBackCb(gME.engineKey, tId, gME.mesh, gME.mesh.texDirOverride);
+                meSetStatus("Nur für '" + gME.engineKey + "' in Mesh-Engine gespeichert (" + tId + ").");
+            } else {
+                meSetStatus("Verformung übernommen (Undo verfügbar).");
+            }
             meRender();
         } else if (id == ME_BTN_UNDO) {
             if (gME.mesh.popUndo()) meSetStatus("Letzten Schritt rückgängig gemacht.");
@@ -1059,7 +1098,19 @@ inline LRESULT CALLBACK meWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             meSetStatus("Mesh auf Originalzustand zurückgesetzt.");
             meRender();
         } else if (id == ME_BTN_TEX_EDIT) {
-            if (gME.openTexEditorCb) gME.openTexEditorCb(gME.mesh.matId, gME.mesh.texDirOverride);
+            std::string tId = gME.texMatId.empty() ? gME.mesh.matId : gME.texMatId;
+            if (gME.openTexEditorCb) gME.openTexEditorCb(tId, gME.mesh.texDirOverride);
+        } else if ((id == ME_BTN_APPLY_DBMAT) || (id == ME_COMBO_DBMAT && code == CBN_SELCHANGE)) {
+            HWND dm = GetDlgItem(wnd, ME_COMBO_DBMAT);
+            int sel = dm ? int(SendMessageA(dm, CB_GETCURSEL, 0, 0)) : -1;
+            if (sel >= 0 && sel < int(gME.dbMats.size())) {
+                const auto& opt = gME.dbMats[sel];
+                gME.texMatId = opt.id;
+                gME.mesh.texDirOverride = opt.dir;
+                meUploadTexture(opt.dir);
+                meSetStatus("Vorschau zugewiesen: " + opt.id + " (" + gME.mesh.loadedTexName + ") — 'Übernehmen' speichert für dieses Mesh.");
+                meRender();
+            }
         } else if (id == ME_BTN_SAVE_FBX) {
             meExportFormat("fbx", true);
         } else if (id == ME_BTN_SAVE_GLB) {
@@ -1101,12 +1152,15 @@ inline void openMeshEditor(HWND owner, const fs::path& rootDir, const std::strin
                            std::function<std::pair<DWORD, std::string>(const std::string&)> runCli,
                            std::function<void(const std::string&, const fs::path&)> openTexEditor,
                            const fs::path& texDirOverride = {},
-                           const fs::path& objOverride = {}) {
+                           const fs::path& objOverride = {},
+                           const std::string& engineKey = "") {
     gME.rootDir = rootDir;
     gME.runCliCb = std::move(runCli);
     gME.openTexEditorCb = std::move(openTexEditor);
     gME.mesh = EditableMesh{};
     gME.mesh.matId = matId;
+    gME.texMatId.clear();
+    gME.engineKey = engineKey;
     gME.mesh.texDirOverride = texDirOverride;
 
     // Ensure cached OBJ with clean PBR textures exists (or use override from Mesh-Engine!)
@@ -1144,6 +1198,16 @@ inline void openMeshEditor(HWND owner, const fs::path& rootDir, const std::strin
     }
     gME.yaw = 0.45f; gME.pitch = 0.22f; gME.zoom = 1.0f; gME.panX = 0.0f; gME.panY = 0.0f;
     meSyncSlidersFromState();
+    // Populate texture database dropdown inside Mesh Editor
+    if (HWND dm = GetDlgItem(gME.wnd, ME_COMBO_DBMAT)) {
+        SendMessageA(dm, CB_RESETCONTENT, 0, 0);
+        int curSel = 0;
+        for (size_t i = 0; i < gME.dbMats.size(); i++) {
+            SendMessageA(dm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(gME.dbMats[i].label.c_str()));
+            if (gME.dbMats[i].id == matId) curSel = int(i);
+        }
+        if (!gME.dbMats.empty()) SendMessageA(dm, CB_SETCURSEL, curSel, 0);
+    }
     meUploadTexture(texDirOverride);
     meSetStatus("Geladen: " + std::to_string(gME.mesh.origVerts.size()) + " Verts | " +
                 std::to_string(gME.mesh.tris.size()) + " Tris | Textur: " + gME.mesh.loadedTexName +

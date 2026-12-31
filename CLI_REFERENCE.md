@@ -8,10 +8,10 @@
 - `kr-material compare <id1> <id2> [--output file.png]`
 - `kr-material import <zip_or_dir> | export <id> --output file.zip`
 - `kr-material fbx inspect <file.fbx> | extract <file.fbx> [--output dir] [--embedded-only] [--backend native|blender] | import <file.fbx>`
-- `kr-material blender install-addon | status | instances | scenes | objects | selected | materials | slots --object <name> | apply <mat> [...] | apply-batch <json> | undo | export-asset <mat> --output <dir> | export-library [--pack-textures] --output <file.blend> | export-mesh <mat> --format fbx|glb|obj|all --output <dir_or_file> | export-custom-mesh --material <id> [--obj <deformed.obj>] [--tex-dir <dir>] --format fbx|glb|obj|all --output <path>`
+- `kr-material blender install-addon | status | instances | scenes | objects | selected | materials | slots --object <name> | apply <mat> [...] | apply-batch <json> | assign-region [--blend <f.blend> | --input <mesh>] [--object <name>] [--material <id> | --rules <rules.json>] [--slot N] [--slot-name <label>] [--source-slot N] [--source-slot-name <s>] [--min-z F] [--max-z F] [--min-z-rel 0..1] [--max-z-rel 0..1] [--normal-up-min F] [--normal-up-max F] [--normal-abs-z-max F] [--world] [--output <out.blend>] [--export-obj <p>] [--export-glb <p>] [--export-fbx <p>] [--render <preview.png>] | undo | export-asset <mat> --output <dir> | export-library [--pack-textures] --output <file.blend> | export-mesh <mat> --format fbx|glb|obj|all --output <dir_or_file> | export-custom-mesh --material <id> [--obj <deformed.obj>] [--tex-dir <dir>] --format fbx|glb|obj|all --output <path>`
 - `kr-material texture sync <mat> [--basecolor <file>] [--brightness N] [--contrast N] [--saturation N] [--hue N] [--roughness-offset F] [--normal-strength F] --output <dir>`
-- `kr-material engine list [--source all|garment|viking] [--search "<q>"]`
-- `kr-material engine generate-viking --item <id> [--material <m>] [--detail 1|2|3] [--seed N] [--output <dir>]`
+- `kr-material engine list [--source all|garment|factory|viking|outfits|scenes] [--search "<q>"]`
+- `kr-material engine generate-viking --item <id> [--material <m>] [--secondary-material <m2>] [--length L] [--width W] [--height H] [--ornament F] [--wear F] [--texture-resolution R] [--detail 1|2|3] [--seed N] [--output <dir>]`
 - `kr-material engine generate-garment --item <id> [--fit tight|regular|relaxed|oversized] [--lod 0|1|2] [--output <dir>]`
 - `kr-material fit surface-fit --target <mesh> --source <mesh> [--clearance-mm 4] [--smooth 3] [--mode nearest|normal] [--output <dir>]`
 - `kr-material fit contact-fit --target <mesh> [--region all|top|front|back|band] [--offset-mm 4] [--thickness-mm 6] [--bevel-mm 1.5] [--smooth 2] [--output <dir>]`

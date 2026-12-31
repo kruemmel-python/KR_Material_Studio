@@ -13,12 +13,16 @@ struct EngineCatalogItem {
     std::string name;
     std::string category;
     std::string defaultMat;
+    fs::path prebuiltPath; // optional direct .obj/.glb on disk for instant loading!
 };
 
 enum EngineSourceID {
     ENG_SRC_NATIVE = 0,
     ENG_SRC_GARMENT,
-    ENG_SRC_VIKING
+    ENG_SRC_GARMENT_EIRIK,
+    ENG_SRC_VIKING,
+    ENG_SRC_OUTFITS,
+    ENG_SRC_SCENES
 };
 
 enum NativePrimID {
@@ -54,6 +58,13 @@ enum EngineCtrlID {
     ENG_STATUS
 };
 
+struct SavedMeshOverride {
+    std::string texMatId;
+    fs::path texDir;
+    bool hasCustomMesh = false;
+    EditableMesh mesh;
+};
+
 struct MeshEngineState {
     HWND wnd = nullptr, glWnd = nullptr, status = nullptr;
     HDC glDC = nullptr;
@@ -74,17 +85,24 @@ struct MeshEngineState {
 
     EditableMesh mesh;
     fs::path rootDir;
+    fs::path baseMatTexDir;
+    std::string baseMatId;
     fs::path activeMatTexDir;
     fs::path lastGeneratedObj;
     std::string activeMatId;
+    std::string currentItemKey = "native:5";
+    std::unordered_map<std::string, SavedMeshOverride> savedOverrides;
     std::string statusText = "Bereit";
 
     std::vector<EngineCatalogItem> garmentItems;
+    std::vector<EngineCatalogItem> garmentEirikItems;
     std::vector<EngineCatalogItem> vikingItems;
+    std::vector<EngineCatalogItem> outfitItems;
+    std::vector<EngineCatalogItem> sceneItems;
     std::vector<std::string> vikingMaterials;
     std::vector<EngineCatalogItem> filteredItems;
 
-    std::function<void(const fs::path&, const std::string&, const fs::path&)> openInMeshEditorCb;
+    std::function<void(const fs::path&, const std::string&, const std::string&, const fs::path&)> openInMeshEditorCb;
     std::function<std::pair<DWORD, std::string>(const std::string&)> runCliCb;
 };
 
@@ -120,10 +138,41 @@ inline void engSetStatus(const std::string& s) {
     if (gENG.status) SetWindowTextA(gENG.status, s.c_str());
 }
 
+inline std::string engSanitizeId(const std::string& relStr) {
+    std::string out;
+    out.reserve(relStr.size());
+    for (unsigned char c : relStr) {
+        if (c == '\\' || c == '/' || c == ':' || c == ' ') out.push_back('_');
+        else if (std::isalnum(c) || c == '-' || c == '_' || c == '.') out.push_back(char(c));
+    }
+    return out;
+}
+
 inline void engLoadExternalCatalogs() {
     gENG.garmentItems.clear();
+    gENG.garmentEirikItems.clear();
     gENG.vikingItems.clear();
     gENG.vikingMaterials.clear();
+
+    // Index prebuilt Factory-2.0 OBJs for instant loading of all 300 Astrid + 300 Eirik cuts
+    std::unordered_map<std::string, fs::path> astridObjs, eirikObjs;
+    auto indexFactoryDir = [](const fs::path& root, std::unordered_map<std::string, fs::path>& outMap) {
+        std::error_code ec;
+        if (!fs::is_directory(root, ec)) return;
+        for (const auto& d : fs::directory_iterator(root, ec)) {
+            if (!d.is_directory()) continue;
+            fs::path obj = d.path() / "garment.obj";
+            if (!fs::is_regular_file(obj, ec)) continue;
+            std::string dn = d.path().filename().string();
+            auto dash = dn.find('-');
+            if (dash != std::string::npos && dash + 1 < dn.size())
+                outMap[dn.substr(dash + 1)] = obj;
+            else
+                outMap[dn] = obj;
+        }
+    };
+    indexFactoryDir(L"H:\\KR-Garment-Studio\\exports\\Factory-2.0\\Astrid", astridObjs);
+    indexFactoryDir(L"H:\\KR-Garment-Studio\\exports\\Factory-2.0\\Eirik", eirikObjs);
 
     // 1. Parse H:\KR-Garment-Studio\addon\cuts.tsv (300 parametric garment models)
     fs::path cutsPath = L"H:\\KR-Garment-Studio\\addon\\cuts.tsv";
@@ -142,7 +191,15 @@ inline void engLoadExternalCatalogs() {
                 it.category = cols[1];
                 it.name = cols[2];
                 it.defaultMat = cols[4];
-                gENG.garmentItems.push_back(std::move(it));
+                if (auto ai = astridObjs.find(it.id); ai != astridObjs.end()) it.prebuiltPath = ai->second;
+                gENG.garmentItems.push_back(it);
+
+                if (auto ei = eirikObjs.find(it.id); ei != eirikObjs.end()) {
+                    EngineCatalogItem eit = it;
+                    eit.prebuiltPath = ei->second;
+                    eit.category = "Eirik / " + it.category;
+                    gENG.garmentEirikItems.push_back(std::move(eit));
+                }
             }
         }
     }
@@ -201,6 +258,8 @@ inline void engLoadExternalCatalogs() {
                         if (it.name.empty()) it.name = curKey;
                         it.category = grab("category");
                         it.defaultMat = grab("default_material");
+                        fs::path pb = fs::path(L"H:\\KR-Garment-Studio-objekts\\exports\\assets_100") / curKey / (curKey + ".obj");
+                        if (fs::is_regular_file(pb)) it.prebuiltPath = pb;
                         gENG.vikingItems.push_back(std::move(it));
                         curKey.clear();
                     }
@@ -214,6 +273,53 @@ inline void engLoadExternalCatalogs() {
                 p++;
             }
         }
+    }
+
+    // 3. Scan ALL ready-made outfit meshes in H:\KR-Garment-Studio\exports\Outfits-2.0
+    gENG.outfitItems.clear();
+    fs::path outfitsRoot = L"H:\\KR-Garment-Studio\\exports\\Outfits-2.0";
+    if (fs::is_directory(outfitsRoot)) {
+        std::error_code ec;
+        for (const auto& e : fs::recursive_directory_iterator(outfitsRoot, ec)) {
+            if (!e.is_regular_file()) continue;
+            std::string ext = e.path().extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c){ return char(std::tolower(c)); });
+            if (ext != ".glb" && ext != ".obj") continue;
+            fs::path rel = fs::relative(e.path(), outfitsRoot, ec);
+            EngineCatalogItem it;
+            std::string relNoExt = rel.parent_path().string() + "__" + e.path().stem().string();
+            it.id = engSanitizeId(relNoExt);
+            it.name = rel.stem().string();
+            it.category = rel.parent_path().string();
+            for (char& ch : it.category) if (ch == '\\') ch = '/';
+            it.prebuiltPath = e.path();
+            gENG.outfitItems.push_back(std::move(it));
+        }
+        std::sort(gENG.outfitItems.begin(), gENG.outfitItems.end(),
+                  [](const EngineCatalogItem& a, const EngineCatalogItem& b){ return a.category + a.name < b.category + b.name; });
+    }
+
+    // 4. Scan ALL ready-made scene objects in H:\KR-Garment-Studio-objekts\exports\scenes
+    gENG.sceneItems.clear();
+    fs::path scenesRoot = L"H:\\KR-Garment-Studio-objekts\\exports\\scenes";
+    if (fs::is_directory(scenesRoot)) {
+        std::error_code ec;
+        for (const auto& e : fs::recursive_directory_iterator(scenesRoot, ec)) {
+            if (!e.is_regular_file()) continue;
+            std::string ext = e.path().extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c){ return char(std::tolower(c)); });
+            if (ext != ".glb" && ext != ".obj") continue;
+            fs::path rel = fs::relative(e.path(), scenesRoot, ec);
+            EngineCatalogItem it;
+            std::string relNoExt = rel.parent_path().string() + "__" + e.path().stem().string();
+            it.id = engSanitizeId(relNoExt);
+            it.name = e.path().stem().string();
+            it.category = rel.begin() != rel.end() ? rel.begin()->string() : "scenes";
+            it.prebuiltPath = e.path();
+            gENG.sceneItems.push_back(std::move(it));
+        }
+        std::sort(gENG.sceneItems.begin(), gENG.sceneItems.end(),
+                  [](const EngineCatalogItem& a, const EngineCatalogItem& b){ return a.category + a.name < b.category + b.name; });
     }
 }
 
@@ -684,13 +790,16 @@ inline void engPopulateItemCombo(HWND wnd) {
         const char* prims[] = {"Kugel (UV-Sphere)", "Würfel (Unterteilt)", "Zylinder / Rohr", "Kegel / Spitze",
                                "Torus / Ring", "Terrain / Hügel", "Felsen / Boulder", "Pflanzen-Büschel", "Gefäß / Schüssel"};
         for (int i = 0; i < 9; i++) {
-            EngineCatalogItem it{std::to_string(i), prims[i], "native", ""};
+            EngineCatalogItem it{std::to_string(i), prims[i], "native", "", {}};
             gENG.filteredItems.push_back(it);
             SendMessageA(cb, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(prims[i]));
         }
         SendMessageA(cb, CB_SETCURSEL, std::clamp(gENG.primIdx, 0, 8), 0);
     } else {
-        const auto& src = (gENG.source == ENG_SRC_GARMENT) ? gENG.garmentItems : gENG.vikingItems;
+        const auto& src = (gENG.source == ENG_SRC_GARMENT)       ? gENG.garmentItems :
+                          (gENG.source == ENG_SRC_GARMENT_EIRIK) ? gENG.garmentEirikItems :
+                          (gENG.source == ENG_SRC_VIKING)        ? gENG.vikingItems :
+                          (gENG.source == ENG_SRC_OUTFITS)       ? gENG.outfitItems : gENG.sceneItems;
         for (const auto& it : src) {
             std::string hay = it.id + " " + it.name + " " + it.category;
             std::transform(hay.begin(), hay.end(), hay.begin(), [](unsigned char c){ return char(std::tolower(c)); });
@@ -713,16 +822,37 @@ inline void engPopulateItemCombo(HWND wnd) {
     }
 }
 
-inline void engGenerateNow(HWND wnd) {
+inline void engGenerateNow(HWND wnd, bool fromSlider = false) {
     HWND cb = GetDlgItem(wnd, ENG_COMBO_ITEM);
     int sel = cb ? int(SendMessageA(cb, CB_GETCURSEL, 0, 0)) : 0;
 
     if (gENG.source == ENG_SRC_NATIVE) {
         gENG.primIdx = std::clamp(sel, 0, 8);
-        engBuildNativePrimitive(gENG.mesh, gENG.primIdx, gENG.pSize, gENG.pHeight, gENG.pSegs, gENG.pNoise, gENG.pSeed);
+        std::string key = "native:" + std::to_string(gENG.primIdx);
+        gENG.currentItemKey = key;
+        auto ovIt = gENG.savedOverrides.find(key);
+        bool hasOv = (ovIt != gENG.savedOverrides.end());
+
+        // Restore ONLY this mesh's saved texture/geometry (never leak onto other meshes!)
+        if (hasOv && !ovIt->second.texDir.empty()) {
+            gENG.activeMatId = ovIt->second.texMatId;
+            gENG.activeMatTexDir = ovIt->second.texDir;
+        } else {
+            gENG.activeMatId = gENG.baseMatId;
+            gENG.activeMatTexDir = gENG.baseMatTexDir;
+        }
+
+        if (!fromSlider && hasOv && ovIt->second.hasCustomMesh) {
+            gENG.mesh = ovIt->second.mesh;
+            gENG.mesh.computeBounds(gENG.mesh.displayVerts);
+            gENG.mesh.recomputeNormalsAndBuffers();
+        } else {
+            engBuildNativePrimitive(gENG.mesh, gENG.primIdx, gENG.pSize, gENG.pHeight, gENG.pSegs, gENG.pNoise, gENG.pSeed);
+        }
         gENG.lastGeneratedObj.clear();
         engUploadTexture(gENG.activeMatTexDir);
-        engSetStatus("Prozedural erzeugt: " + std::to_string(gENG.mesh.origVerts.size()) + " Verts | " +
+        engSetStatus((hasOv ? "Prozedural (eigene Änderung): " : "Prozedural erzeugt: ") +
+                     std::to_string(gENG.mesh.origVerts.size()) + " Verts | " +
                      std::to_string(gENG.mesh.tris.size()) + " Tris | Tex: " + gENG.mesh.loadedTexName);
         engRender();
         return;
@@ -733,6 +863,90 @@ inline void engGenerateNow(HWND wnd) {
         return;
     }
     const auto& it = gENG.filteredItems[sel];
+    std::string srcTag = (gENG.source == ENG_SRC_GARMENT)       ? "garment:" :
+                         (gENG.source == ENG_SRC_GARMENT_EIRIK) ? "eirik:" :
+                         (gENG.source == ENG_SRC_VIKING)        ? "viking:" :
+                         (gENG.source == ENG_SRC_OUTFITS)       ? "outfit:" : "scene:";
+    gENG.currentItemKey = srcTag + it.id;
+
+    // Fast path for ALL pre-built .obj / .glb assets (Factory-2.0 Astrid/Eirik, Outfits-2.0, Scenes, assets_100)!
+    bool usePrebuilt = !it.prebuiltPath.empty() && fs::is_regular_file(it.prebuiltPath) &&
+                       (gENG.source == ENG_SRC_OUTFITS || gENG.source == ENG_SRC_SCENES ||
+                        gENG.source == ENG_SRC_VIKING || gENG.source == ENG_SRC_GARMENT_EIRIK ||
+                        (gENG.source == ENG_SRC_GARMENT && gENG.fitIdx == 1));
+    if (!fromSlider && usePrebuilt) {
+        fs::path loadObj = it.prebuiltPath;
+        std::string ext = loadObj.extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c){ return char(std::tolower(c)); });
+        if (ext == ".glb" || ext == ".gltf") {
+            fs::path convDir = gENG.rootDir / "cache" / "engine_converted" / it.id;
+            fs::create_directories(convDir);
+            fs::path convObj = convDir / (it.id + ".obj");
+            if (!fs::is_regular_file(convObj)) {
+                engSetStatus("Konvertiere GLB -> OBJ (" + it.name + ")...");
+                if (wnd) UpdateWindow(wnd);
+                std::string py = "import os, bpy; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=r'" +
+                                 it.prebuiltPath.string() + "'); "
+                                 "cd=r'" + convDir.string() + "'; "
+                                 "[setattr(img,'filepath_raw',os.path.join(cd, os.path.basename(img.name)+('' if os.path.basename(img.name).lower().endswith(('.png','.jpg','.jpeg')) else '.png'))) or setattr(img,'file_format','PNG') or img.save() for img in bpy.data.images if img.packed_file and img.size[0]>0]; "
+                                 "bpy.ops.object.select_all(action='DESELECT'); "
+                                 "ms=[o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith('Icosphere')]; "
+                                 "[o.select_set(True) for o in ms]; "
+                                 "bpy.context.view_layer.objects.active=ms[0] if ms else None; "
+                                 "bpy.ops.wm.obj_export(filepath=r'" + convObj.string() + "', export_selected_objects=True, export_uv=True, export_normals=True, export_materials=True)";
+                std::string cmd = "H:\\Blender\\blender.exe --background --factory-startup --python-expr \"" + py + "\"";
+                STARTUPINFOA si{}; si.cb = sizeof(si); si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+                PROCESS_INFORMATION pi{};
+                if (CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+                    WaitForSingleObject(pi.hProcess, 45000);
+                    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+                }
+            }
+            loadObj = convObj;
+        }
+        if (fs::is_regular_file(loadObj) && gENG.mesh.loadOBJ(loadObj)) {
+            gENG.mesh.matId = it.id;
+            gENG.lastGeneratedObj = loadObj;
+            fs::path td = loadObj.parent_path();
+            if ((gENG.source == ENG_SRC_GARMENT || gENG.source == ENG_SRC_GARMENT_EIRIK) &&
+                fs::is_regular_file(loadObj.parent_path() / "report.json")) {
+                std::ifstream rf(loadObj.parent_path() / "report.json");
+                std::string rtxt((std::istreambuf_iterator<char>(rf)), std::istreambuf_iterator<char>());
+                size_t fp = rtxt.find("Material/factory/");
+                if (fp != std::string::npos) {
+                    size_t fe = rtxt.find('"', fp);
+                    if (fe != std::string::npos) {
+                        std::string rel = rtxt.substr(fp, fe - fp);
+                        for (char& ch : rel) if (ch == '/') ch = '\\';
+                        fs::path gd = fs::path(L"H:\\KR-Garment-Studio") / rel;
+                        if (fs::is_directory(gd)) td = gd;
+                    }
+                }
+            } else if (gENG.source == ENG_SRC_VIKING && !it.defaultMat.empty()) {
+                fs::path vd = fs::path(L"H:\\KR-Garment-Studio-objekts\\Material") / it.defaultMat;
+                if (fs::is_directory(vd)) td = vd;
+            }
+            auto ovIt = gENG.savedOverrides.find(gENG.currentItemKey);
+            if (ovIt != gENG.savedOverrides.end() && !ovIt->second.texDir.empty()) {
+                td = ovIt->second.texDir;
+                gENG.activeMatId = ovIt->second.texMatId;
+                if (ovIt->second.hasCustomMesh) {
+                    gENG.mesh = ovIt->second.mesh;
+                    gENG.mesh.computeBounds(gENG.mesh.displayVerts);
+                    gENG.mesh.recomputeNormalsAndBuffers();
+                }
+            } else {
+                gENG.activeMatId = it.defaultMat.empty() ? it.id : it.defaultMat;
+            }
+            gENG.activeMatTexDir = td;
+            engUploadTexture(td);
+            engSetStatus("OK Geladen: " + it.name + " | " + std::to_string(gENG.mesh.origVerts.size()) +
+                         " Verts | " + std::to_string(gENG.mesh.tris.size()) + " Tris | Tex: " + gENG.mesh.loadedTexName);
+            engRender();
+            return;
+        }
+    }
+
     fs::path outDir = gENG.rootDir / "test_output" / "engine_meshes" /
                       ((gENG.source == ENG_SRC_GARMENT ? "garment_" : "viking_") + it.id);
     fs::create_directories(outDir);
@@ -834,7 +1048,8 @@ inline void engExportFormat(const char* fmt, bool showDialog) {
     }
     fs::path tmpObj = gENG.rootDir / "cache" / "editor_obj" / (nm + "_engine_tmp.obj");
     if (!gENG.mesh.saveOBJ(tmpObj, gENG.activeMatTexDir)) { engSetStatus("Temp-OBJ Fehler."); return; }
-    std::string args = "blender export-custom-mesh --material " + nm +
+    std::string matForExport = gENG.activeMatId.empty() ? nm : gENG.activeMatId;
+    std::string args = "blender export-custom-mesh --material " + matForExport +
                        " --obj \"" + tmpObj.string() + "\" --format " + fmt +
                        " --output \"" + target.string() + "\"";
     if (!gENG.activeMatTexDir.empty() && fs::is_directory(gENG.activeMatTexDir))
@@ -949,14 +1164,20 @@ inline LRESULT CALLBACK engWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         };
 
         mkL("Mesh-Quelle (Engine):");
-        HWND cs = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 0, 0, 400, 160,
+        HWND cs = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 0, 0, 400, 220,
                                 wnd, reinterpret_cast<HMENU>(ENG_COMBO_SRC), nullptr, nullptr);
         SendMessageA(cs, WM_SETFONT, reinterpret_cast<WPARAM>(fnt), TRUE);
         SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>("Eigene Engine (9 Prozedurale Meshes)"));
-        std::string gl = "KR-Garment-Studio (" + std::to_string(gENG.garmentItems.size()) + " Kleidungsschnitte)";
-        std::string vl = "KR-Garment-Studio-objekts (" + std::to_string(gENG.vikingItems.size()) + " Objekte)";
+        std::string gl = "KR-Garment-Studio Astrid (" + std::to_string(gENG.garmentItems.size()) + " Schnitte)";
+        std::string ge = "KR-Garment-Studio Eirik (" + std::to_string(gENG.garmentEirikItems.size()) + " Schnitte)";
+        std::string vl = "KR-Garment-Studio-objekts (" + std::to_string(gENG.vikingItems.size()) + " Assets)";
+        std::string ol = "Fertige Outfits-2.0 (" + std::to_string(gENG.outfitItems.size()) + " Meshes)";
+        std::string sl = "Fertige Szenen-Objekte (" + std::to_string(gENG.sceneItems.size()) + " Meshes)";
         SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(gl.c_str()));
+        SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(ge.c_str()));
         SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(vl.c_str()));
+        SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(ol.c_str()));
+        SendMessageA(cs, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(sl.c_str()));
         SendMessageA(cs, CB_SETCURSEL, gENG.source, 0);
 
         mkL("Katalog-Suche:");
@@ -1012,7 +1233,7 @@ inline LRESULT CALLBACK engWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         case ENG_SLD_P4: gENG.pNoise = float(pos) / 100.0f; break;
         case ENG_SLD_SEED: gENG.pSeed = pos; break;
         }
-        if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd);
+        if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd, true);
         return 0;
     }
     case WM_COMMAND: {
@@ -1020,11 +1241,11 @@ inline LRESULT CALLBACK engWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == ENG_COMBO_SRC && code == CBN_SELCHANGE) {
             gENG.source = int(SendMessageA(reinterpret_cast<HWND>(lp), CB_GETCURSEL, 0, 0));
             engPopulateItemCombo(wnd);
-            if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd);
+            if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd, false);
         } else if (id == ENG_EDIT_SEARCH && code == EN_CHANGE) {
             engPopulateItemCombo(wnd);
         } else if (id == ENG_COMBO_ITEM && code == CBN_SELCHANGE) {
-            if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd);
+            if (gENG.source == ENG_SRC_NATIVE) engGenerateNow(wnd, false);
         } else if (id == ENG_COMBO_FIT && code == CBN_SELCHANGE) {
             gENG.fitIdx = int(SendMessageA(reinterpret_cast<HWND>(lp), CB_GETCURSEL, 0, 0));
         } else if (id == ENG_BTN_GENERATE) {
@@ -1038,7 +1259,7 @@ inline LRESULT CALLBACK engWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
                 objOut = gENG.rootDir / "cache" / "editor_obj" / "engine_mesh_obj" / "engine_mesh.obj";
                 gENG.mesh.saveOBJ(objOut, gENG.activeMatTexDir);
             }
-            if (gENG.openInMeshEditorCb) gENG.openInMeshEditorCb(objOut, gENG.mesh.matId, gENG.activeMatTexDir);
+            if (gENG.openInMeshEditorCb) gENG.openInMeshEditorCb(objOut, gENG.mesh.matId, gENG.currentItemKey, gENG.activeMatTexDir);
         } else if (id == ENG_BTN_SAVE_FBX) engExportFormat("fbx", true);
         else if (id == ENG_BTN_SAVE_GLB) engExportFormat("glb", true);
         else if (id == ENG_BTN_SAVE_OBJ) engExportFormat("obj", true);
@@ -1069,8 +1290,10 @@ inline LRESULT CALLBACK engWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 inline void openMeshEngine(HWND owner, const fs::path& rootDir, const std::string& activeMatId, const fs::path& activeMatDir,
                            std::function<std::pair<DWORD, std::string>(const std::string&)> runCli,
-                           std::function<void(const fs::path&, const std::string&, const fs::path&)> openInEditor) {
+                           std::function<void(const fs::path&, const std::string&, const std::string&, const fs::path&)> openInEditor) {
     gENG.rootDir = rootDir;
+    gENG.baseMatId = activeMatId;
+    gENG.baseMatTexDir = activeMatDir;
     gENG.activeMatId = activeMatId;
     gENG.activeMatTexDir = activeMatDir;
     gENG.runCliCb = std::move(runCli);
@@ -1087,9 +1310,13 @@ inline void openMeshEngine(HWND owner, const fs::path& rootDir, const std::strin
             wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
             RegisterClassA(&wc); reg = true;
         }
-        std::string title = "KR Mesh-Engine V_2  |  Eigene Engine + Garment (" +
-                            std::to_string(gENG.garmentItems.size()) + ") + Objekte (" +
-                            std::to_string(gENG.vikingItems.size()) + ")";
+        std::string title = "KR Mesh-Engine V_2  |  " +
+                            std::to_string(9 + gENG.garmentItems.size() + gENG.garmentEirikItems.size() + gENG.vikingItems.size() + gENG.outfitItems.size() + gENG.sceneItems.size()) +
+                            " Meshes (Native 9 + Astrid " + std::to_string(gENG.garmentItems.size()) +
+                            " + Eirik " + std::to_string(gENG.garmentEirikItems.size()) +
+                            " + Objekte " + std::to_string(gENG.vikingItems.size()) +
+                            " + Outfits " + std::to_string(gENG.outfitItems.size()) +
+                            " + Szenen " + std::to_string(gENG.sceneItems.size()) + ")";
         gENG.wnd = CreateWindowA("KRMeshEngineWnd", title.c_str(),
                                  WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                  CW_USEDEFAULT, CW_USEDEFAULT, 1420, 840,

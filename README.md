@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/kruemmel-python/KR_Material_Studio)
 [![Languages](https://img.shields.io/badge/Core-C%2B%2B20%20%7C%20Rust%20%7C%20Go-orange?style=for-the-badge)](dokumentation.md)
 [![Blender](https://img.shields.io/badge/Blender-5.3.1%20Integration-E87D0D?style=for-the-badge&logo=blender)](BLENDER_INTEGRATION.md)
-[![MCP](https://img.shields.io/badge/MCP%20Server-37%20Tools-2EA44F?style=for-the-badge)](MCP_REFERENCE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-38%20Tools-2EA44F?style=for-the-badge)](MCP_REFERENCE.md)
 [![Offline](https://img.shields.io/badge/100%25%20Offline-No%20Electron%20%7C%20No%20Cloud-1f6feb?style=for-the-badge)](README.md)
 
 </div>
@@ -27,21 +27,25 @@
   - **14pt `Segoe UI`**-Oberfläche mit vollständig **Vollbild-responsivem** Layout (`4` → `6+` Spalten)
 - **Nativer 3D-Mesh-Editor** (`src/cpp/kr_mesh_editor.hpp`)
   - Sculpt-Pinsel (`Grab / Ziehen`, `Inflate / Aufblasen`, `Smooth / Glätten`), globale Deformer (`Twist`, `Bend`, `Taper`, `Noise`, `Scale X/Y/Z`), `Übernehmen`, `Undo` (20 Schritte), `Reset`, `Drahtgitter`
+  - **Direkte Texturzuweisung aus der Material-Datenbank** (`Zuweisen` = Live-Vorschau im Editor, `Übernehmen` = isolierte Rückspeicherung **nur** auf das jeweilige Mesh in der Mesh-Engine)
   - Echter Export als **`.fbx`**, **`.glb`** und **`.obj`** mit eingebetteten bzw. relativ verlinkten Texturen (inkl. automatischem Fix für Quixel-Rot-Kanal-`Opacity`-Masken → `alphaMode: "MASK"`)
 - **Nativer PBR-Textur-Editor mit automatischem Map-Sync** (`src/cpp/kr_texture_editor.hpp`)
   - Pinsel (`Farbe`, `Dodge`, `Burn`, `Original/Radierer`) + Slider (`Helligkeit`, `Kontrast`, `Sättigung`, `Farbton`, `Relief-Stärke`, `Rauheits-Versatz`)
   - Berechnet beim Speichern automatisch **`Normal`**, **`Height`**, **`Roughness`**, **`AO`**, **`Opacity_Mask`** und **`BaseColor_RGBA`** aus der Luminanzdifferenz ΔL und aktualisiert das offene 3D-Mesh **live**
-- **Integrierte prozedurale Mesh-Engine** (`src/cpp/kr_mesh_engine.hpp`)
+- **Integrierte prozedurale Mesh-Engine** (`src/cpp/kr_mesh_engine.hpp`) — **952 Meshes**
   - **9 eigene C++20-Grundformen** in Echtzeit (`0 ms`): `Kugel`, `Würfel`, `Zylinder`, `Kegel`, `Torus`, `Terrain/Hügel`, `Felsen/Boulder`, `Pflanzen-Büschel`, `Gefäß`
-  - Anbindung an **`KR-Garment-Studio`** (`300` parametrische Kleidungsschnitte inkl. echter 2K-Stofftexturen) und **`KR-Garment-Studio-objekts`** (`100` prozedurale 3D-Objekte inkl. 30 PBR-Materialien)
+  - **`KR-Garment-Studio` Astrid (300)** & **Eirik (300)** via `cuts.tsv` + vorkompilierte `Factory-2.0` `.obj` (sofort ladbar inkl. echter 2K-Stofftexturen)
+  - **`KR-Garment-Studio-objekts` (100)** via `viking_catalog.json` + vorkompilierte `assets_100` `.obj` (inkl. 30 PBR-Materialien)
+  - **Fertige `Outfits-2.0` (174)** & **Szenen-Objekte (69)** (`.glb` → `.obj` + automatische Textur-Extraktion beim ersten Laden)
   - **Automatische Textur-Erzeugung (Fallback)**: fehlen bei einem Mesh reale Texturen, erzeugt die Engine bzw. der Exporter automatisch nahtlose prozedurale PBR-Maps (`BaseColor`, `Normal`, `Roughness`, `Height`, `AO`)
+  - **CLI-Regions-Zuweisung (`blender assign-region`)**: beliebige `.blend`/`.obj`/`.glb`/`.fbx`-Meshes nach Höhe (`Z` / `Z_rel`), Normale und Quellslot auftrennen und getrennt mit KR-DB- oder Viking-PBR-Materialien belegen (z. B. Langhaus-Dach ≠ Hauswände)
 - **Universelles Fit- & Rig-Studio** (`blender/kr_fit_engine.py`, `src/cpp/kr_fit_studio.hpp`) — nicht auf Kleidung beschränkt:
   - **Surface Fit**: beliebige Meshes per `BVHTree` + Laplacian-Glättung mit Mindestabstand an Zieloberflächen anpassen
   - **Contact Fit**: starre Schalen/Rüstungen/Verkleidungen/Abdeckungen (`offset`, `thickness`, `bevel`, Regionen `all|top|front|back|band`)
   - **Physikalische Anpassung**: echte Blender-Cloth- & Collision-Simulation über beliebige Kollisionskörper
   - **Rig Transfer**: Armature + normierte baryzentrische Skinning-Gewichte auf beliebige statische Meshes übertragen
 - **Nativer Streaming-FBX-Parser & ZIP64-Unterstützung** in reinem Rust (0 externe Crates)
-- **Blender-5.3.1-Bridge & KI-Agenten-MCP-Server**: authentifizierte lokale Loopback-Bridge (`127.0.0.1`) + **37 MCP-Tools** (`stdio`, JSON-RPC 2.0)
+- **Blender-5.3.1-Bridge & KI-Agenten-MCP-Server**: authentifizierte lokale Loopback-Bridge (`127.0.0.1`) + **38 MCP-Tools** (`stdio`, JSON-RPC 2.0)
 
 ---
 
@@ -63,6 +67,10 @@
 |---|---|
 | ![T-Shirt](screenshots/v2_tshirt_textured.png) | ![Auto-Vessel](screenshots/v2_engine_autotex_vessel.png) |
 
+| `Outfits-2.0` (`KR_gerade_jeans` + Denim) | Szenen-Objekte (`01_Wikinger_Langhaus`) |
+|---|---|
+| ![Outfits](screenshots/v2_eng_src4_outfits.png) | ![Szenen](screenshots/v2_eng_src5_scenes.png) |
+
 ### Universelle Fit- & Rig-Engine (Echtläufe in Blender 5.3.1)
 
 | Surface Fit (`0` Durchdringungen) | Contact Fit (starre Schale) |
@@ -80,14 +88,14 @@
 ```mermaid
 flowchart TB
     User["Benutzer (Windows 11 x64)"] --> GUI["KR_Material_Studio.exe (C++20 / Win32 / OpenGL)"]
-    Agent["KI-Agent (Antigravity / Codex / Gemini)"] --> MCP["kr-material.exe mcp serve (Go JSON-RPC 2.0, 37 Tools)"]
+    Agent["KI-Agent (Antigravity / Codex / Gemini)"] --> MCP["kr-material.exe mcp serve (Go JSON-RPC 2.0, 38 Tools)"]
     CLIUser["Terminal / Skripte"] --> CLI["kr-material.exe (Go CLI)"]
 
     GUI -->|"C-ABI v2"| Rust["kr_mat_core.dll (Pure Rust std)"]
     GUI -->|"CreatePipe"| CLI
     GUI --> ME["3D-Mesh-Editor"]
     GUI --> TE["Textur-Editor (Map-Sync)"]
-    GUI --> ENG["Mesh-Engine (9 Native + 300 Garment + 100 Objekte)"]
+    GUI --> ENG["Mesh-Engine (952 Meshes: 9 + 300 + 300 + 100 + 174 + 69)"]
     GUI --> FIT["Fit & Rig Studio"]
 
     CLI -->|"C-ABI v2"| Rust

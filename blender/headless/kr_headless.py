@@ -653,6 +653,317 @@ def main():
         print(json.dumps({"ok": True, **manifest}))
         return
 
+    if cmd == "assign-region":
+        from mathutils import Vector
+        import re
+
+        blend_in = get_arg(args, "--blend")
+        mesh_in = get_arg(args, "--input")
+        blend_out = get_arg(args, "--output")
+        obj_name = get_arg(args, "--object")
+        rules_path = get_arg(args, "--rules")
+        use_world = "--world" in args
+
+        if blend_in:
+            bpy.ops.wm.open_mainfile(filepath=blend_in)
+        elif mesh_in:
+            mp = Path(mesh_in)
+            if not mp.is_file():
+                print(json.dumps({"ok": False, "error_code": 4, "error": f"input mesh not found: {mesh_in}"}))
+                sys.exit(1)
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            ext = mp.suffix.lower()
+            if ext == ".obj":
+                bpy.ops.wm.obj_import(filepath=str(mp), forward_axis="NEGATIVE_Z", up_axis="Y")
+            elif ext in (".glb", ".gltf"):
+                bpy.ops.import_scene.gltf(filepath=str(mp))
+            elif ext == ".fbx":
+                bpy.ops.import_scene.fbx(filepath=str(mp))
+            elif ext == ".blend":
+                bpy.ops.wm.open_mainfile(filepath=str(mp))
+            else:
+                print(json.dumps({"ok": False, "error_code": 1, "error": f"unsupported input format: {ext}"}))
+                sys.exit(1)
+        else:
+            print(json.dumps({"ok": False, "error_code": 1, "error": "assign-region requires --blend or --input"}))
+            sys.exit(1)
+
+        def _build_from_folder(mat_name, folder):
+            mat = bpy.data.materials.get(f"KR_Region_{mat_name}") or bpy.data.materials.new(name=f"KR_Region_{mat_name}")
+            mat.use_nodes = True
+            nt = mat.node_tree
+            nt.nodes.clear()
+            out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+            out_n.location = (450, 0)
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            bsdf.location = (120, 0)
+            nt.links.new(bsdf.outputs["BSDF"], out_n.inputs["Surface"])
+
+            def pick(kws):
+                for p in sorted(Path(folder).iterdir()):
+                    if not p.is_file() or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tga", ".webp"):
+                        continue
+                    lo = p.name.lower()
+                    if any(k in lo for k in kws):
+                        return p
+                return None
+
+            bc_p = pick(["basecolor", "albedo", "diffuse", "_col", "color"])
+            rn_p = pick(["roughness", "_rough"])
+            mt_p = pick(["metallic", "_metal"])
+            nm_p = pick(["normal", "_nrm", "_nor"])
+            if bc_p:
+                im = bpy.data.images.load(str(bc_p), check_existing=True)
+                im.colorspace_settings.name = "sRGB"
+                tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = im; tn.location = (-360, 260)
+                nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+            if rn_p:
+                im = bpy.data.images.load(str(rn_p), check_existing=True)
+                im.colorspace_settings.name = "Non-Color"
+                tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = im; tn.location = (-360, -20)
+                nt.links.new(tn.outputs["Color"], bsdf.inputs["Roughness"])
+            if mt_p:
+                im = bpy.data.images.load(str(mt_p), check_existing=True)
+                im.colorspace_settings.name = "Non-Color"
+                tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = im; tn.location = (-360, -280)
+                nt.links.new(tn.outputs["Color"], bsdf.inputs["Metallic"])
+            if nm_p:
+                im = bpy.data.images.load(str(nm_p), check_existing=True)
+                im.colorspace_settings.name = "Non-Color"
+                tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = im; tn.location = (-460, -540)
+                nm = nt.nodes.new("ShaderNodeNormalMap"); nm.location = (-160, -540)
+                nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+                nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+            return mat
+
+        def resolve_mat(mid, tex_dir=""):
+            if tex_dir and Path(tex_dir).is_dir():
+                return _build_from_folder(mid or Path(tex_dir).name, tex_dir)
+            lo = (mid or "").lower()
+            if lo in by_id:
+                return bridge._build_pbr_material(by_id[lo], mroot)
+            vdir = Path(r"H:\KR-Garment-Studio-objekts\Material") / mid
+            if vdir.is_dir():
+                return _build_from_folder(mid, vdir)
+            # Also try exact case-insensitive match inside Viking Material folder
+            vroot = Path(r"H:\KR-Garment-Studio-objekts\Material")
+            if vroot.is_dir():
+                for d in vroot.iterdir():
+                    if d.is_dir() and d.name.lower() == lo:
+                        return _build_from_folder(d.name, d)
+            return None
+
+        if rules_path:
+            rules = json.loads(Path(rules_path).read_text(encoding="utf-8")).get("rules", [])
+        else:
+            rule = {
+                "material": get_arg(args, "--material"),
+                "tex_dir": get_arg(args, "--tex-dir", ""),
+                "object": obj_name,
+                "slot": int(get_arg(args, "--slot", "-1")),
+                "slot_name": get_arg(args, "--slot-name", ""),
+                "source_slot": int(get_arg(args, "--source-slot", "-1")),
+                "source_slot_name": get_arg(args, "--source-slot-name", ""),
+                "min_z": get_arg(args, "--min-z", ""),
+                "max_z": get_arg(args, "--max-z", ""),
+                "min_z_rel": get_arg(args, "--min-z-rel", ""),
+                "max_z_rel": get_arg(args, "--max-z-rel", ""),
+                "normal_up_min": get_arg(args, "--normal-up-min", ""),
+                "normal_up_max": get_arg(args, "--normal-up-max", ""),
+                "normal_abs_z_max": get_arg(args, "--normal-abs-z-max", ""),
+            }
+            rules = [rule]
+
+        def opt_float(val):
+            return None if (val is None or str(val).strip() == "") else float(val)
+
+        rule_results = []
+        touched_objs = []
+        for r in rules:
+            mid = r.get("material", "")
+            mat = resolve_mat(mid, r.get("tex_dir", ""))
+            if not mat:
+                print(json.dumps({"ok": False, "error_code": 4, "error": f"material not found in KR DB or Viking library: {mid}"}))
+                sys.exit(1)
+            sname = r.get("slot_name", "")
+            if sname:
+                mat.name = sname
+
+            targets = [o for o in bpy.data.objects if o.type == "MESH" and (not r.get("object") or o.name == r.get("object"))]
+            if not targets:
+                print(json.dumps({"ok": False, "error_code": 4, "error": f"object not found: {r.get('object')}"}))
+                sys.exit(1)
+
+            src_slot = int(r.get("source_slot", -1))
+            src_slot_name = str(r.get("source_slot_name", "")).lower()
+            min_z = opt_float(r.get("min_z"))
+            max_z = opt_float(r.get("max_z"))
+            min_z_rel = opt_float(r.get("min_z_rel"))
+            max_z_rel = opt_float(r.get("max_z_rel"))
+            nup_min = opt_float(r.get("normal_up_min"))
+            nup_max = opt_float(r.get("normal_up_max"))
+            nabs_max = opt_float(r.get("normal_abs_z_max"))
+            req_slot = int(r.get("slot", -1))
+
+            for o in targets:
+                me = o.data
+                mw = o.matrix_world
+                nm_mat = mw.to_3x3().inverted().transposed() if use_world else None
+                zs = [(mw @ v.co).z if use_world else v.co.z for v in me.vertices]
+                z0, z1 = (min(zs), max(zs)) if zs else (0.0, 1.0)
+                zspan = max(1e-6, z1 - z0)
+
+                matched_idx = []
+                for p in me.polygons:
+                    if src_slot >= 0 and p.material_index != src_slot:
+                        continue
+                    if src_slot_name:
+                        cur_m = o.material_slots[p.material_index].material if p.material_index < len(o.material_slots) else None
+                        if not cur_m or src_slot_name not in cur_m.name.lower():
+                            continue
+                    c = (mw @ p.center) if use_world else p.center
+                    n = (nm_mat @ p.normal).normalized() if use_world else p.normal
+                    zr = (c.z - z0) / zspan
+                    if min_z is not None and c.z < min_z:
+                        continue
+                    if max_z is not None and c.z > max_z:
+                        continue
+                    if min_z_rel is not None and zr < min_z_rel:
+                        continue
+                    if max_z_rel is not None and zr > max_z_rel:
+                        continue
+                    if nup_min is not None and n.z < nup_min:
+                        continue
+                    if nup_max is not None and n.z > nup_max:
+                        continue
+                    if nabs_max is not None and abs(n.z) > nabs_max:
+                        continue
+                    matched_idx.append(p.index)
+
+                if matched_idx:
+                    if req_slot >= 0:
+                        while len(o.material_slots) <= req_slot:
+                            o.data.materials.append(None)
+                        o.material_slots[req_slot].material = mat
+                        dst_slot = req_slot
+                    else:
+                        dst_slot = len(o.material_slots)
+                        o.data.materials.append(mat)
+                    for pi in matched_idx:
+                        me.polygons[pi].material_index = dst_slot
+                else:
+                    dst_slot = -1
+
+                me.update()
+                if o not in touched_objs:
+                    touched_objs.append(o)
+                rule_results.append({
+                    "object": o.name,
+                    "material": mat.name,
+                    "slot": dst_slot,
+                    "assigned_polygons": len(matched_idx),
+                    "total_polygons": len(me.polygons),
+                })
+
+        # Clean missing images before packing / export
+        for im in list(bpy.data.images):
+            if im.source == "FILE" and not im.packed_file:
+                p = Path(bpy.path.abspath(im.filepath)) if im.filepath else None
+                if p and not p.is_file():
+                    bpy.data.images.remove(im)
+
+        outputs = {}
+        if blend_out:
+            Path(blend_out).parent.mkdir(parents=True, exist_ok=True)
+            bpy.context.preferences.filepaths.save_version = 0
+            bpy.ops.wm.save_as_mainfile(filepath=blend_out)
+            outputs["blend"] = blend_out
+
+        exp_obj = get_arg(args, "--export-obj", "")
+        exp_glb = get_arg(args, "--export-glb", "")
+        exp_fbx = get_arg(args, "--export-fbx", "")
+        render_png = get_arg(args, "--render", "")
+
+        bpy.ops.object.select_all(action="DESELECT")
+        all_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+        for o in all_meshes:
+            o.select_set(True)
+        if all_meshes:
+            bpy.context.view_layer.objects.active = all_meshes[0]
+
+        if exp_obj:
+            op = Path(exp_obj); op.parent.mkdir(parents=True, exist_ok=True)
+            bpy.ops.wm.obj_export(filepath=str(op), export_selected_objects=True, export_uv=True, export_normals=True, export_materials=True, path_mode="COPY")
+            mtl_p = op.with_suffix(".mtl")
+            if mtl_p.is_file():
+                mtxt = mtl_p.read_text(encoding="utf-8", errors="ignore")
+                mtxt = re.sub(r'(?m)^(map_\w+\s+).*[/\\]([^/\\\r\n]+)$', r'\1\2', mtxt)
+                mtl_p.write_text(mtxt, encoding="utf-8")
+            outputs["obj"] = str(op)
+
+        if exp_glb:
+            gp = Path(exp_glb); gp.parent.mkdir(parents=True, exist_ok=True)
+            bpy.ops.export_scene.gltf(filepath=str(gp), use_selection=True, export_format="GLB", export_yup=True, export_apply=True)
+            outputs["glb"] = str(gp)
+
+        if exp_fbx:
+            fp = Path(exp_fbx); fp.parent.mkdir(parents=True, exist_ok=True)
+            bpy.ops.export_scene.fbx(filepath=str(fp), use_selection=True, path_mode="COPY", embed_textures=True, add_leaf_bones=False)
+            outputs["fbx"] = str(fp)
+
+        if render_png and all_meshes:
+            rp = Path(render_png); rp.parent.mkdir(parents=True, exist_ok=True)
+            # Compute combined world bbox
+            pts = [o.matrix_world @ Vector(c) for o in all_meshes for c in o.bound_box]
+            mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+            mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+            ctr = (mn + mx) * 0.5
+            rad = max(0.5, (mx - mn).length * 0.5)
+
+            cam_data = bpy.data.cameras.new("KR_RegionCam")
+            cam_obj = bpy.data.objects.new("KR_RegionCam", cam_data)
+            bpy.context.scene.collection.objects.link(cam_obj)
+            cam_obj.location = ctr + Vector((rad * 1.45, -rad * 1.65, rad * 0.85))
+            dvec = ctr - cam_obj.location
+            cam_obj.rotation_euler = dvec.to_track_quat("-Z", "Y").to_euler()
+            bpy.context.scene.camera = cam_obj
+
+            sun_d = bpy.data.lights.new("KR_RegionSun", type="SUN")
+            sun_d.energy = 3.2
+            sun_o = bpy.data.objects.new("KR_RegionSun", sun_d)
+            bpy.context.scene.collection.objects.link(sun_o)
+            sun_o.rotation_euler = (0.78, 0.25, 0.65)
+
+            if not bpy.context.scene.world:
+                bpy.context.scene.world = bpy.data.worlds.new("KR_World")
+            bpy.context.scene.world.use_nodes = True
+            bg = bpy.context.scene.world.node_tree.nodes.get("Background")
+            if bg:
+                bg.inputs[0].default_value = (0.14, 0.17, 0.22, 1.0)
+                bg.inputs[1].default_value = 1.0
+
+            sc = bpy.context.scene
+            sc.render.engine = "BLENDER_EEVEE"
+            sc.render.resolution_x = 1280
+            sc.render.resolution_y = 720
+            sc.render.image_settings.file_format = "PNG"
+            sc.render.filepath = str(rp)
+            bpy.ops.render.render(write_still=True)
+            outputs["render"] = str(rp)
+
+        slot_summary = {}
+        for o in touched_objs:
+            counts = {}
+            for p in o.data.polygons:
+                counts[p.material_index] = counts.get(p.material_index, 0) + 1
+            slot_summary[o.name] = [
+                {"slot": i, "material": sl.material.name if sl.material else None, "polygons": counts.get(i, 0)}
+                for i, sl in enumerate(o.material_slots)
+            ]
+
+        print(json.dumps({"ok": True, "rules": rule_results, "slots": slot_summary, "outputs": outputs}))
+        return
+
     print(json.dumps({"ok": False, "error": f"unknown headless cmd: {cmd}"}))
     sys.exit(1)
 

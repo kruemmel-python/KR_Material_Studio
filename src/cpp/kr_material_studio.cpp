@@ -1195,13 +1195,46 @@ static void openTexEditorForMat(HWND owner, const std::string& matId, const fs::
     MessageBoxA(owner, ("Keine Textur für '" + matId + "' gefunden.").c_str(), "KR Textur-Editor", MB_ICONINFORMATION);
 }
 
-static void openMeshEditorForMat(HWND owner, const std::string& matId, const fs::path& texDir = {}, const fs::path& objOverride = {}) {
+static void openMeshEditorForMat(HWND owner, const std::string& matId, const fs::path& texDir = {}, const fs::path& objOverride = {}, const std::string& engineKey = "") {
+    KREditors::gME.dbMats.clear();
+    for (const auto& m : gAllMats) {
+        std::string lbl = m.displayName + "  [" + m.category + " | " + std::to_string(m.maxW) + "px]";
+        KREditors::gME.dbMats.push_back({m.id, lbl, gRoot / m.relPath});
+    }
+    KREditors::gME.onApplyBackCb = [](const std::string& key, const std::string& texMatId, const KREditors::EditableMesh& edited, const fs::path& texDirBack) {
+        if (!KREditors::gENG.wnd || !IsWindow(KREditors::gENG.wnd)) return;
+        KREditors::SavedMeshOverride ov;
+        ov.texMatId = texMatId;
+        ov.texDir = texDirBack;
+        ov.hasCustomMesh = true;
+        ov.mesh = edited;
+        KREditors::gENG.savedOverrides[key] = ov;
+
+        // Only update live viewport if that exact mesh is currently selected in Mesh-Engine!
+        if (KREditors::gENG.currentItemKey == key) {
+            KREditors::gENG.mesh = edited;
+            KREditors::gENG.mesh.computeBounds(KREditors::gENG.mesh.displayVerts);
+            KREditors::gENG.mesh.recomputeNormalsAndBuffers();
+            if (!texMatId.empty()) KREditors::gENG.activeMatId = texMatId;
+            if (!texDirBack.empty() && fs::is_directory(texDirBack)) {
+                KREditors::gENG.activeMatTexDir = texDirBack;
+                KREditors::gENG.mesh.texDirOverride = texDirBack;
+            }
+            fs::path syncObj = gRoot / "cache" / "editor_obj" / "engine_mesh_synced.obj";
+            KREditors::gENG.mesh.saveOBJ(syncObj, KREditors::gENG.activeMatTexDir);
+            KREditors::gENG.lastGeneratedObj = syncObj;
+            KREditors::engUploadTexture(KREditors::gENG.activeMatTexDir);
+            KREditors::engSetStatus("Gespeichert für '" + key + "': " + KREditors::gENG.activeMatId +
+                                    " | Tex: " + KREditors::gENG.mesh.loadedTexName);
+            KREditors::engRender();
+        }
+    };
     KREditors::openMeshEditor(owner, gRoot, matId, runCLICapture,
         [owner](const std::string& mid, const fs::path&) {
             fs::path tmpObj = gRoot / "cache" / "editor_obj" / (mid + "_deformed_tmp.obj");
             KREditors::gME.mesh.saveOBJ(tmpObj, KREditors::gME.mesh.texDirOverride);
             openTexEditorForMat(owner, mid, tmpObj);
-        }, texDir, objOverride);
+        }, texDir, objOverride, engineKey);
 }
 
 static void openFitStudioForApp(HWND owner) {
@@ -1215,8 +1248,8 @@ static void openMeshEngineForMat(HWND owner, const std::string& matId) {
     fs::path mdir;
     for (const auto& m : gAllMats) if (m.id == matId || m.folder == matId) { mdir = gRoot / m.relPath; break; }
     KREditors::openMeshEngine(owner, gRoot, matId, mdir, runCLICapture,
-        [owner](const fs::path& objP, const std::string& mid, const fs::path& td) {
-            openMeshEditorForMat(owner, mid, td, objP);
+        [owner](const fs::path& objP, const std::string& mid, const std::string& engKey, const fs::path& td) {
+            openMeshEditorForMat(owner, mid, td, objP, engKey);
         });
 }
 
@@ -1867,9 +1900,24 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR cmdLine, int show) {
         std::string twistS = findArg("--twist"), bendS = findArg("--bend"), noiseS = findArg("--noise");
         std::string texDirS = findArg("--tex-dir");
         std::string objArgS = findArg("--obj");
+        std::string assignTexS = findArg("--assign-tex");
         openMeshEditorForMat(gMainWnd, mid, texDirS.empty() ? fs::path{} : fs::path(texDirS),
                              objArgS.empty() ? fs::path{} : fs::path(objArgS));
         if (!KREditors::gME.wnd) return 4;
+        if (!assignTexS.empty()) {
+            for (size_t i = 0; i < KREditors::gME.dbMats.size(); i++) {
+                if (KREditors::gME.dbMats[i].id == assignTexS) {
+                    const auto& opt = KREditors::gME.dbMats[i];
+                    KREditors::gME.texMatId = opt.id;
+                    KREditors::gME.mesh.texDirOverride = opt.dir;
+                    if (HWND dm = GetDlgItem(KREditors::gME.wnd, KREditors::ME_COMBO_DBMAT))
+                        SendMessageA(dm, CB_SETCURSEL, i, 0);
+                    KREditors::meUploadTexture(opt.dir);
+                    KREditors::meSetStatus("Textur zugewiesen: " + opt.id + " (" + KREditors::gME.mesh.loadedTexName + ")");
+                    break;
+                }
+            }
+        }
         if (!twistS.empty()) KREditors::gME.mesh.twistDeg = std::stof(twistS);
         if (!bendS.empty()) KREditors::gME.mesh.bendDeg = std::stof(bendS);
         if (!noiseS.empty()) KREditors::gME.mesh.noiseAmp = std::stof(noiseS);
